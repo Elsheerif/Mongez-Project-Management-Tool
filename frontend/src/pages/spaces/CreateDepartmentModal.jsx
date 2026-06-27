@@ -59,7 +59,7 @@ const CreateDepartmentModal = ({space, onSubmit, onClose}) => {
         </div>
 
         {/* Modal Form */}
-        <form action={handleSubmit(handleFormSubmit, handleInvalidSubmit)} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit(handleFormSubmit, handleInvalidSubmit)} className="p-6 space-y-4">
           
           {/* Name input */}
           <div>
