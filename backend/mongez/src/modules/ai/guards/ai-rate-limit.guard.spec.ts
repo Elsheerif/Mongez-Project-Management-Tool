@@ -11,6 +11,7 @@ describe('AiRateLimitGuard', () => {
   let subscriptionsService: jest.Mocked<SubscriptionsService>;
   let cacheService: jest.Mocked<CacheService>;
   let tenantContextService: jest.Mocked<TenantContextService>;
+  let prismaService: any;
 
   beforeEach(() => {
     configService = {
@@ -29,11 +30,18 @@ describe('AiRateLimitGuard', () => {
       getStore: jest.fn(),
     } as any;
 
+    prismaService = {
+      aIAction: {
+        findUnique: jest.fn().mockResolvedValue(null),
+      },
+    } as any;
+
     guard = new AiRateLimitGuard(
       configService,
       subscriptionsService,
       cacheService,
       tenantContextService,
+      prismaService,
     );
   });
 

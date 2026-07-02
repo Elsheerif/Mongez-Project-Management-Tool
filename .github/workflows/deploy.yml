@@ -53,6 +53,10 @@ jobs:
       #   env:
       #     NODE_OPTIONS: --max-old-space-size=4096
 
+      - name: Generate Prisma Client
+        run: npx prisma generate
+        working-directory: backend/mongez
+
       - name: Type-check
         run: npx tsc --noEmit
         working-directory: backend/mongez
