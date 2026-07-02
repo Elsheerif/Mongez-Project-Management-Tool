@@ -26,46 +26,117 @@ export class SpaceRepository {
     };
   }
 
-  async findAllForUser(userId: string, page: number = 1, limit: number = 50) {
-    const skip = (page - 1) * limit;
-    const where = { memberships: { some: { userId } } };
-    const [spaces, total] = await Promise.all([
-      this.prisma.space.findMany({ where, skip, take: limit, include: this.INCLUDE_SUMMARY, orderBy: { createdAt: 'desc' } }),
-      this.prisma.space.count({ where }),
-    ]);
+  // async findAllForUser(userId: string, page: number = 1, limit: number = 50) {
+  //   const skip = (page - 1) * limit;
+  //   const where = { memberships: { some: { userId } } };
+  //   const [spaces, total] = await Promise.all([
+  //     this.prisma.space.findMany({ where, skip, take: limit, include: this.INCLUDE_SUMMARY, orderBy: { createdAt: 'desc' } }),
+  //     this.prisma.space.count({ where }),
+  //   ]);
 
-    const spaceIds = spaces.map((s) => s.id);
-    const departmentBoardCounts = spaceIds.length
-      ? await this.prisma.department.findMany({
-          where: { spaceId: { in: spaceIds } },
+  //   const spaceIds = spaces.map((s) => s.id);
+  //   const departmentBoardCounts = spaceIds.length
+  //     ? await this.prisma.department.findMany({
+  //         where: { spaceId: { in: spaceIds } },
+  //         select: {
+  //           spaceId: true,
+  //           _count: {
+  //             select: {
+  //               boards: {
+  //                 where: { isArchived: false },
+  //               },
+  //             },
+  //           },
+  //         },
+  //       })
+  //     : [];
+
+  //   const spaceBoardCounts: Record<string, number> = {};
+  //   for (const d of departmentBoardCounts) {
+  //     spaceBoardCounts[d.spaceId] = (spaceBoardCounts[d.spaceId] || 0) + d._count.boards;
+  //   }
+
+  //   const data = spaces.map((space) => ({
+  //     ...space,
+  //     _count: {
+  //       ...space._count,
+  //       boards: spaceBoardCounts[space.id] || 0,
+  //     },
+  //   }));
+
+  //   return { data, total };
+  // }
+  async findAllForUser(userId: string, page: number = 1, limit: number = 50) {
+  const skip = (page - 1) * limit;
+  const where = { memberships: { some: { userId } } };
+
+  const [spaces, total] = await Promise.all([
+    this.prisma.space.findMany({
+      where,
+      skip,
+      take: limit,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        ...this.INCLUDE_SUMMARY,
+        memberships: {
+          where: { userId },
           select: {
-            spaceId: true,
-            _count: {
+            role: {
               select: {
-                boards: {
-                  where: { isArchived: false },
-                },
+                name: true,
               },
             },
           },
-        })
-      : [];
+        },
+      },
+    }),
+    this.prisma.space.count({ where }),
+  ]);
 
-    const spaceBoardCounts: Record<string, number> = {};
-    for (const d of departmentBoardCounts) {
-      spaceBoardCounts[d.spaceId] = (spaceBoardCounts[d.spaceId] || 0) + d._count.boards;
-    }
+  const spaceIds = spaces.map((s) => s.id);
 
-    const data = spaces.map((space) => ({
-      ...space,
+  const departmentBoardCounts = spaceIds.length
+    ? await this.prisma.department.findMany({
+        where: { spaceId: { in: spaceIds } },
+        select: {
+          spaceId: true,
+          _count: {
+            select: {
+              boards: {
+                where: { isArchived: false },
+              },
+            },
+          },
+        },
+      })
+    : [];
+
+  const spaceBoardCounts: Record<string, number> = {};
+
+  for (const d of departmentBoardCounts) {
+    spaceBoardCounts[d.spaceId] =
+      (spaceBoardCounts[d.spaceId] || 0) + d._count.boards;
+  }
+
+  const data = spaces.map((space) => {
+    const isOwner =
+      space.memberships.length > 0 &&
+      space.memberships[0].role.name === 'OWNER';
+
+    const { memberships, ...spaceData } = space;
+
+    return {
+      ...spaceData,
+      isOwner,
       _count: {
-        ...space._count,
+        ...spaceData._count,
         boards: spaceBoardCounts[space.id] || 0,
       },
-    }));
+    };
+  });
 
-    return { data, total };
-  }
+  return { data, total };
+}
 
   async create(dto: CreateSpaceDto, ownerId: string) {
     return this.prisma.$transaction(async (tx) => {

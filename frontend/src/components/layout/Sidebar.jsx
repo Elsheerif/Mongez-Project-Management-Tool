@@ -117,13 +117,13 @@ const Sidebar = ({ onCloseMobile, setLanguage, language }) => {
       className={`workspace-sidebar flex h-screen w-[260px] flex-col overflow-y-auto bg-white px-3 py-4 dark:bg-slate-800 [scrollbar-width:none] ${isRTL ? "border-l border-slate-200 dark:border-slate-700" : "border-r border-slate-200 dark:border-slate-700"}`}
       aria-label={t("layout.sidebarAria")}
     >
-      <div className="flex justify-around p-3">
+      <div className="flex justify-around p-1">
         <BrandLogo
           to="/dashboard"
           ariaLabelKey="landing.nav.homeAria"
           markWrapperClassName="flex h-10 w-10 items-center justify-center rounded-xl"
           markClassName="h-12 w-12 object-contain"
-          wordmarkClassName="h-10 w-auto object-contain"
+          wordmarkClassName="h-12 w-auto object-contain"
         />
         {setLanguage ? <ToggleLanguage setLanguage={setLanguage} language={language} /> : null}
       </div>

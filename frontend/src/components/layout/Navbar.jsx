@@ -8,6 +8,7 @@ import { useLocaleDirection } from "../../hooks/useLocaleDirection";
 import { resolveAvatarUrl } from "../../utils/avatarUrl";
 import NotificationBellButton from "./NotificationBellButton";
 import GlobalSearchPopover from "./GlobalSearchPopover";
+import mongezAIMark from "../../assets/MongezAILogo.svg";
 
 const Navbar = ({ onToggleAI, onToggleSidebar, isSidebarOpen = true, path }) => {
   const { t } = useTranslation();
@@ -67,11 +68,11 @@ const Navbar = ({ onToggleAI, onToggleSidebar, isSidebarOpen = true, path }) => 
         <div className="header-actions">
           <button
             type="button"
-            className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
             data-tour="ai-agents"
             onClick={onToggleAI}
           >
-            <i className="fa-solid fa-robot text-blue-500" />
+            <img src={mongezAIMark} alt="" className="h-5 w-5 shrink-0 gap-0" />
             <span>{t("layout.aiAgents")}</span>
             <span className="rounded bg-blue-100 px-1 py-0.5 text-[10px] font-bold text-blue-600 dark:bg-blue-900/30 dark:text-blue-400">
               {t("New")}

@@ -76,7 +76,7 @@ export class JwtService {
    */
   getAccessTokenExpiration(): number {
     const expiresIn = this.configService.get<string>('auth.jwt.accessTokenExpiresIn');
-    if (!expiresIn) return 900; // Default 15 minutes
+    if (!expiresIn) return 3600; // Default 60 minutes
     return this.parseDurationToSeconds(expiresIn);
   }
 
@@ -86,7 +86,7 @@ export class JwtService {
    */
   getRefreshTokenExpiration(): number {
     const expiresIn = this.configService.get<string>('auth.jwt.refreshTokenExpiresIn');
-    if (!expiresIn) return 604800; // Default 7 days
+    if (!expiresIn) return 2592000; // Default 30 days
     return this.parseDurationToSeconds(expiresIn);
   }
 

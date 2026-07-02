@@ -1,9 +1,11 @@
 import { SessionService } from './session.service';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
+import { ConfigService } from '@nestjs/config';
 
 describe('SessionService', () => {
   let service: SessionService;
   let prisma: any;
+  let configService: Pick<ConfigService, 'get'>;
 
   beforeEach(() => {
     prisma = {
@@ -18,7 +20,14 @@ describe('SessionService', () => {
       },
     };
 
-    service = new SessionService(prisma as PrismaService);
+    configService = {
+      get: jest.fn((key: string) => {
+        if (key === 'auth.security.maxSessionsPerUser') return 5;
+        return undefined;
+      }),
+    };
+
+    service = new SessionService(prisma as PrismaService, configService as ConfigService);
   });
 
   // ═══════════════════════════════════════════════════════════════
