@@ -271,6 +271,7 @@ function DashboardPage() {
         slaMetrics,
         workflowAnalytics,
         approverPerformance,
+        upcomingDeadlines,
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const url = window.URL.createObjectURL(blob);
@@ -332,6 +333,17 @@ function DashboardPage() {
       .filter((item) => item.value > 0);
   }, [completion, priority]);
 
+  const upcomingItems = useMemo(() => (
+    upcomingDeadlines
+      .map((item, index) => ({
+        id: item.id || `${item.date || item.dueDate || "deadline"}-${index}`,
+        date: item.date || item.dueDate || item.deadline,
+        title: item.title || item.name || t("dashboard.upcomingItem"),
+        status: item.status || t("dashboard.upcoming"),
+      }))
+      .filter((item) => item.date || item.title)
+  ), [t, upcomingDeadlines]);
+
   const insights = useMemo(() => {
     const bottlenecks = pickNumber(workflowAnalytics, ["bottlenecks", "blockedItems", "blocked"], null);
     const avgApproval = pickNumber(executiveMetrics, ["avgApprovalTime", "averageApprovalTime"], null);
@@ -380,6 +392,7 @@ function DashboardPage() {
       completion.length ||
       priority.length ||
       teamLoad.length ||
+      upcomingItems.length ||
       Object.keys(stats || {}).length ||
       Object.keys(executiveMetrics || {}).length,
   );
