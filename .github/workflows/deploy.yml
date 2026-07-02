@@ -60,7 +60,7 @@ jobs:
         working-directory: backend/mongez
 
       - name: Type-check
-        run: npx tsc --noEmit
+        run: npx tsc --project tsconfig.build.json --noEmit
         working-directory: backend/mongez
 
       - name: Run Prisma migrations
