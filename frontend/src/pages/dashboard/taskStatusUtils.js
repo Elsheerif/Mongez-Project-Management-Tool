@@ -13,10 +13,10 @@ export function formatTranslatedStatusLabel(t, keyPrefix, status, fallbackValue)
 
 export function getTableStatusClasses(status) {
   const statusMap = {
-    TODO: { bg: "bg-red-100", text: "text-red-700" },
-    IN_PROGRESS: { bg: "bg-blue-100", text: "text-blue-700" },
-    WAITING: { bg: "bg-orange-100", text: "text-orange-700" },
-    DONE: { bg: "bg-green-100", text: "text-green-700" },
+    TODO: { bg: "bg-red-100 dark:bg-red-500/15", text: "text-red-700 dark:text-red-300" },
+    IN_PROGRESS: { bg: "bg-blue-100 dark:bg-blue-500/15", text: "text-blue-700 dark:text-blue-300" },
+    WAITING: { bg: "bg-orange-100 dark:bg-orange-500/15", text: "text-orange-700 dark:text-orange-300" },
+    DONE: { bg: "bg-green-100 dark:bg-green-500/15", text: "text-green-700 dark:text-green-300" },
   };
 
   return statusMap[normalizeTaskStatus(status)] || statusMap[DEFAULT_TASK_STATUS];

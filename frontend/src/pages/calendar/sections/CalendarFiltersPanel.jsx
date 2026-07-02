@@ -179,12 +179,12 @@ export default function CalendarFiltersPanel({
         </div>
       </div>
 
-      <div className="mb-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-[12px] text-slate-500">
+      <div className="mb-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-[12px] text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
         {t("calendar.notices.nonWorking")}
       </div>
 
       {invalidEventCount > 0 ? (
-        <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] text-amber-700">
+        <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
           {invalidEventCount === 1
             ? t("calendar.notices.invalidEntries", { count: invalidEventCount })
             : t("calendar.notices.invalidEntriesPlural", { count: invalidEventCount })}

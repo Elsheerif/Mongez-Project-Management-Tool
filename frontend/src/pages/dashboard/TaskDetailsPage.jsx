@@ -465,7 +465,14 @@ function TaskDetailsPage() {
           <h3 className="text-md font-bold text-slate-800 dark:text-slate-100">{t("taskDetails.notices.loadFailed")}</h3>
           <p className="text-sm text-slate-600 dark:text-slate-400">{taskDetailsQuery.error?.message || t("taskDetails.notices.missingTask")}</p>
           <button
-            onClick={() => navigate('/dashboard')}
+            onClick={() => {
+              if (window.history.length > 1) {
+                navigate(-1);
+                return;
+              }
+
+              navigate('/dashboard');
+            }}
             className="px-4 py-2 bg-slate-800 text-white text-xs font-semibold rounded-xl hover:opacity-90 transition-opacity"
           >
             {t("taskDetails.notices.backToDashboard")}
@@ -909,7 +916,14 @@ function TaskDetailsPage() {
       <div className="task-details-topbar">
         <div className={`flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 font-medium ${isRTL ? "flex-row-reverse" : ""}`}>
           <button
-            onClick={() => navigate(task.boardId ? `/board/${task.boardId}/kanban` : '/dashboard')}
+            onClick={() => {
+              if (window.history.length > 1) {
+                navigate(-1);
+                return;
+              }
+
+              navigate(task.boardId ? `/board/${task.boardId}/kanban` : '/dashboard');
+            }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900 transition-all cursor-pointer"
           >
             <i className={`fa-solid ${isRTL ? "fa-arrow-right" : "fa-arrow-left"}`}></i>

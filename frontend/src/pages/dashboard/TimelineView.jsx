@@ -264,26 +264,26 @@ export default function TimelineView() {
   const chartWidth = dates.length * CELL_WIDTH[scale];
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-slate-50" dir={isRTL ? "rtl" : "ltr"}>
+    <div className="flex h-full flex-col overflow-hidden bg-slate-50 dark:bg-slate-900" dir={isRTL ? "rtl" : "ltr"}>
       <ViewTabs />
       <Toolbar />
 
       {error && (
-        <div className="border-b border-red-100 bg-red-50 px-5 py-2 text-sm text-red-500">
+        <div className="border-b border-red-100 bg-red-50 px-5 py-2 text-sm text-red-500 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
           {error}
         </div>
       )}
 
       <div className="flex h-full flex-col overflow-hidden">
-        <div className={`flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 ${isRTL ? "flex-row-reverse" : ""}`}>
+        <div className={`flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-800 ${isRTL ? "flex-row-reverse" : ""}`}>
           <div>
-            <h2 className="text-sm font-bold text-slate-900">{t('timeline.title')}</h2>
-            <p className="text-xs text-slate-500">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">{t('timeline.title')}</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               {t('timeline.subtitle', { board: activeBoard?.name || t('timeline.title') })}
             </p>
           </div>
           <div className={`flex flex-wrap items-center gap-2 ${isRTL ? "flex-row-reverse" : ""}`}>
-            <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-500">
+            <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-500 dark:bg-slate-900 dark:text-slate-300">
               {rangeLabel}
             </span>
             {['days', 'weeks', 'months'].map((option) => (
@@ -294,7 +294,7 @@ export default function TimelineView() {
                 className={`rounded px-3 py-1 text-xs font-semibold transition-all ${
                   scale === option
                     ? 'bg-sky-500 text-white'
-                    : 'border border-slate-300 bg-white text-slate-600 hover:bg-slate-50'
+                    : 'border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-700'
                 }`}
               >
                   {t(`timeline.scales.${option}`)}
@@ -304,17 +304,17 @@ export default function TimelineView() {
               type="button"
               onClick={() => timelineQuery.refetch()}
               disabled={loading || !boardIdValue}
-              className="rounded border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-700"
             >
               {loading ? t('timeline.refreshing') : t('timeline.refresh')}
             </button>
-            <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-500">
+            <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-500 dark:bg-slate-900 dark:text-slate-300">
               {t('timeline.syncedEvents', { count: calendarEvents.length })}
             </span>
           </div>
         </div>
         {tasksWithoutTimeline > 0 ? (
-          <div className="border-t border-slate-100 px-4 py-2 text-xs text-amber-600">
+          <div className="border-t border-slate-100 px-4 py-2 text-xs text-amber-600 dark:border-slate-700 dark:text-amber-300">
             {tasksWithoutTimeline === 1
               ? t('timeline.tasksMissingDates', { count: tasksWithoutTimeline })
               : t('timeline.tasksMissingDatesPlural', { count: tasksWithoutTimeline })}
@@ -322,26 +322,26 @@ export default function TimelineView() {
         ) : null}
 
         <div className={`flex flex-1 overflow-hidden ${isRTL ? "flex-row-reverse" : ""}`}>
-          <div className={`w-64 overflow-y-auto bg-white ${isRTL ? "border-l border-slate-200" : "border-r border-slate-200"}`}>
-            <div className="sticky top-0 border-b border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-900">
-              {t('timeline.tasks')} <span className="text-xs font-normal text-slate-400">({tasks.length})</span>
+          <div className={`w-64 overflow-y-auto bg-white dark:bg-slate-800 ${isRTL ? "border-l border-slate-200 dark:border-slate-700" : "border-r border-slate-200 dark:border-slate-700"}`}>
+            <div className="sticky top-0 border-b border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+              {t('timeline.tasks')} <span className="text-xs font-normal text-slate-400 dark:text-slate-500">({tasks.length})</span>
             </div>
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-slate-100 dark:divide-slate-700">
               {Object.entries(groupedTasks).map(([status, statusTasks]) =>
                 statusTasks.length > 0 ? (
                   <div key={status}>
-                    <div className={`flex items-center gap-2 bg-slate-50 px-4 py-2 text-xs font-bold uppercase tracking-wider text-slate-500 ${isRTL ? "flex-row-reverse" : ""}`}>
+                    <div className={`flex items-center gap-2 bg-slate-50 px-4 py-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:bg-slate-900 dark:text-slate-400 ${isRTL ? "flex-row-reverse" : ""}`}>
                       <span className="h-2 w-2 rounded-full" style={{ backgroundColor: getTimelineStatusColor(status) }} />
                       {formatStatusLabel(status)}
                     </div>
                     {statusTasks.map((task) => (
                       <div
                         key={task.id}
-                        className={`flex cursor-pointer items-center gap-2 border-b border-slate-100 px-4 py-3 transition-colors hover:bg-sky-50 ${isRTL ? "flex-row-reverse text-right" : "text-left"}`}
+                        className={`flex cursor-pointer items-center gap-2 border-b border-slate-100 px-4 py-3 transition-colors hover:bg-sky-50 dark:border-slate-700 dark:hover:bg-sky-950/20 ${isRTL ? "flex-row-reverse text-right" : "text-left"}`}
                         onClick={() => navigate(`/tasks/${task.id}`)}
                       >
                         <div className="h-2 w-2 flex-shrink-0 rounded-full" style={{ backgroundColor: getTimelineStatusColor(status) }} />
-                        <span className="flex-1 truncate text-xs font-medium text-slate-700">
+                        <span className="flex-1 truncate text-xs font-medium text-slate-700 dark:text-slate-200">
                           {task.title || task.name || t('timeline.defaults.untitled')}
                         </span>
                         {task.assignee && (
@@ -357,35 +357,35 @@ export default function TimelineView() {
                 ) : null,
               )}
               {tasks.length === 0 && !loading && (
-                <div className="p-4 text-center text-xs text-slate-500">{t('timeline.noTasks')}</div>
+                <div className="p-4 text-center text-xs text-slate-500 dark:text-slate-400">{t('timeline.noTasks')}</div>
               )}
             </div>
           </div>
 
           <div className="flex flex-1 flex-col overflow-hidden">
-            <div className="sticky top-0 z-10 overflow-x-auto border-b border-slate-200 bg-slate-50">
+            <div className="sticky top-0 z-10 overflow-x-auto border-b border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
               <div className="flex" style={{ width: `${chartWidth}px` }}>
                 {dates.map((date, index) => {
                   const todayClass = scale === 'days' && isToday(date)
-                    ? `bg-sky-100 ${isRTL ? "border-l-2" : "border-r-2"} border-sky-500`
+                    ? `bg-sky-100 dark:bg-sky-950/30 ${isRTL ? "border-l-2" : "border-r-2"} border-sky-500`
                     : '';
-                  const weekendClass = scale === 'days' && isWeekend(date) ? 'bg-slate-100' : '';
+                  const weekendClass = scale === 'days' && isWeekend(date) ? 'bg-slate-100 dark:bg-slate-800/80' : '';
                   const eventCount = eventCountsByPeriod[String(getPeriodValue(date, scale))] || 0;
 
                   return (
                     <div
                       key={index}
-                      className={`flex-shrink-0 py-2 text-center text-xs ${todayClass} ${weekendClass} ${isRTL ? "border-l border-slate-200" : "border-r border-slate-200"}`}
+                      className={`flex-shrink-0 py-2 text-center text-xs ${todayClass} ${weekendClass} ${isRTL ? "border-l border-slate-200 dark:border-slate-700" : "border-r border-slate-200 dark:border-slate-700"}`}
                       style={{ width: `${CELL_WIDTH[scale]}px` }}
                     >
-                      <div className="font-bold text-slate-700">{formatHeaderPrimary(date, scale, locale)}</div>
-                      <div className="text-xs text-slate-400">
+                      <div className="font-bold text-slate-700 dark:text-slate-200">{formatHeaderPrimary(date, scale, locale)}</div>
+                      <div className="text-xs text-slate-400 dark:text-slate-500">
                         {scale === 'weeks'
                           ? t('timeline.weekLabel', { value: Math.ceil(date.getDate() / 7) })
                           : formatHeaderSecondary(date, scale, locale)}
                       </div>
                       {eventCount > 0 && (
-                        <div className="mt-1 text-[10px] font-semibold text-indigo-500">{t('timeline.eventCount', { count: eventCount })}</div>
+                        <div className="mt-1 text-[10px] font-semibold text-indigo-500 dark:text-indigo-300">{t('timeline.eventCount', { count: eventCount })}</div>
                       )}
                     </div>
                   );
@@ -397,13 +397,13 @@ export default function TimelineView() {
               {tasks.length > 0 ? (
                 <div style={{ width: `${chartWidth}px` }}>
                   {tasks.map((task) => (
-                    <div key={task.id} className="relative flex h-10 border-b border-slate-100">
+                    <div key={task.id} className="relative flex h-10 border-b border-slate-100 dark:border-slate-700">
                       {dates.map((date, index) => {
-                        const weekendClass = scale === 'days' && isWeekend(date) ? 'bg-slate-50' : 'bg-white';
+                        const weekendClass = scale === 'days' && isWeekend(date) ? 'bg-slate-50 dark:bg-slate-900' : 'bg-white dark:bg-slate-800';
                         return (
                           <div
                             key={index}
-                            className={`flex-shrink-0 ${weekendClass} ${isRTL ? "border-l border-slate-200" : "border-r border-slate-200"}`}
+                            className={`flex-shrink-0 ${weekendClass} ${isRTL ? "border-l border-slate-200 dark:border-slate-700" : "border-r border-slate-200 dark:border-slate-700"}`}
                             style={{ width: `${CELL_WIDTH[scale]}px` }}
                           />
                         );
@@ -422,7 +422,7 @@ export default function TimelineView() {
                 </div>
               ) : (
                 <div className="flex h-full items-center justify-center">
-                  <p className="text-sm text-slate-400">{loading ? t('timeline.loading') : t('timeline.noTasksDisplay')}</p>
+                  <p className="text-sm text-slate-400 dark:text-slate-500">{loading ? t('timeline.loading') : t('timeline.noTasksDisplay')}</p>
                 </div>
               )}
             </div>

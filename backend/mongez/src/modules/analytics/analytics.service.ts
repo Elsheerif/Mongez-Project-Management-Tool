@@ -85,14 +85,42 @@ export class AnalyticsService {
         where: { spaceId, status: { in: ['PENDING', 'IN_PROGRESS'] } },
       }),
       this.getAiUsageSummary(spaceId, this.weekPeriod()),
+      this.prisma.task.count({
+        where: { board: { department: { spaceId } }, isArchived: false },
+      }),
+      this.prisma.task.count({
+        where: {
+          board: { department: { spaceId } },
+          isArchived: false,
+          status: { notIn: ['DONE', 'CANCELLED'] },
+        },
+      }),
+      this.prisma.task.count({
+        where: { board: { department: { spaceId } }, isArchived: false, status: 'DONE' },
+      }),
+      this.prisma.task.count({
+        where: {
+          board: { department: { spaceId } },
+          isArchived: false,
+          status: { notIn: ['DONE', 'CANCELLED'] },
+          dueDate: { lt: new Date() },
+        },
+      }),
+      this.getBudgetRemaining(spaceId),
     ]);
 
     return {
       healthScore,
       taskSummary,
       memberCount,
+      activeMembers: memberCount,
       pendingApprovals,
       aiUsage,
+      totalTasks,
+      activeTasks,
+      completedTasks,
+      overdueTasks,
+      budgetRemaining,
     };
   }
 
@@ -170,7 +198,7 @@ export class AnalyticsService {
       orderBy: { _count: { userId: 'desc' } },
       take: 10,
     });
-    
+
     // We can just return the raw grouped data for now; the chart can process it.
     const overdue = overdueTasks.map(t => ({ assigneeId: t.userId, overdue_count: t._count._all }));
 
@@ -196,6 +224,7 @@ export class AnalyticsService {
       avgApprovalTime: overview.healthScore.approvalSla,
       averageApprovalTime: overview.healthScore.approvalSla,
       pendingApprovals: overview.pendingApprovals,
+      budgetRemaining: overview.budgetRemaining,
     };
   }
 
@@ -264,7 +293,7 @@ export class AnalyticsService {
           avg_overdue_duration::text AS avg_overdue_duration
         FROM mv_overdue_by_assignee
         WHERE "spaceId" = ${spaceId}
-      `,
+      `.catch(() => this.getOverdueAssigneesFallback(spaceId)),
       this.prisma.workflowAction.groupBy({
         by: ['actorId'],
         where: {
@@ -275,10 +304,13 @@ export class AnalyticsService {
       }),
     ]);
 
-    const actorIds = approvals.map((a) => a.actorId);
-    const users = actorIds.length
+    const memberUserIds = Array.from(new Set([
+      ...approvals.map((a) => a.actorId),
+      ...(overdue ?? []).map((o: any) => o.assigneeId).filter(Boolean),
+    ]));
+    const users = memberUserIds.length
       ? await this.prisma.user.findMany({
-        where: { id: { in: actorIds } },
+        where: { id: { in: memberUserIds } },
         select: { id: true, name: true, avatarUrl: true },
       })
       : [];
@@ -303,17 +335,17 @@ export class AnalyticsService {
     const members = Array.from(memberIds)
       .filter((id) => !scope.userId || id === scope.userId)
       .map((id) => {
-      const user = userMap.get(id);
-      const od: any = overdueByUser.get(id);
-      return {
-        id,
-        userId: id,
-        name: user?.name ?? od?.assignee_name ?? 'Unknown',
-        avatarUrl: user?.avatarUrl ?? null,
-        overdueCount: Number(od?.overdue_count ?? 0),
-        actions: approvalCountByUser.get(id) ?? 0,
-      };
-    });
+        const user = userMap.get(id);
+        const od: any = overdueByUser.get(id);
+        return {
+          id,
+          userId: id,
+          name: user?.name ?? od?.assignee_name ?? 'Unknown',
+          avatarUrl: user?.avatarUrl ?? null,
+          overdueCount: Number(od?.overdue_count ?? 0),
+          actions: approvalCountByUser.get(id) ?? 0,
+        };
+      });
 
     return {
       overdueByAssignee: overdue,
@@ -374,7 +406,7 @@ export class AnalyticsService {
       WHERE "spaceId" = ${spaceId}
         AND day BETWEEN ${period.from} AND ${period.to}
       ORDER BY day DESC
-    `;
+    `.catch(() => this.getAiUsageDailyFallback(spaceId, period));
 
     const totalTokens = rows.reduce((sum, r) => sum + Number(r.total_tokens ?? 0), 0);
     const estimatedCost = (totalTokens / 1000) * costPer1kTokens;
@@ -476,7 +508,7 @@ export class AnalyticsService {
     });
 
     const flowData: Record<string, { todo: number; progress: number; done: number }> = {};
-    
+
     // Create a bucket for each day in the period
     let current = new Date(period.from);
     while (current <= period.to) {
@@ -544,7 +576,7 @@ export class AnalyticsService {
       where: { id: { in: completedTasks.map(t => t.userId) } },
       select: { id: true, name: true, avatarUrl: true },
     });
-    
+
     const userMap = new Map(users.map(u => [u.id, u]));
     const colors = ['#10b981', '#00a8e8', '#e74c3c', '#f39c12'];
 
@@ -666,6 +698,40 @@ export class AnalyticsService {
     return statusGroups.map((g) => ({ status: g.status, count: g._count._all }));
   }
 
+  private async getOverdueAssigneesFallback(spaceId: string) {
+    const overdueTasks = await this.prisma.taskAssignment.groupBy({
+      by: ['userId'],
+      where: {
+        task: {
+          board: { department: { spaceId } },
+          status: { notIn: ['DONE', 'CANCELLED'] },
+          dueDate: { lt: new Date() },
+          isArchived: false,
+        },
+      },
+      _count: { _all: true },
+      orderBy: { _count: { userId: 'desc' } },
+      take: 10,
+    });
+
+    const userIds = overdueTasks.map((task) => task.userId);
+    const users = userIds.length
+      ? await this.prisma.user.findMany({
+        where: { id: { in: userIds } },
+        select: { id: true, name: true },
+      })
+      : [];
+    const userMap = new Map(users.map((user) => [user.id, user]));
+
+    return overdueTasks.map((task) => ({
+      assigneeId: task.userId,
+      assignee_name: userMap.get(task.userId)?.name ?? 'Unknown',
+      spaceId,
+      overdue_count: task._count._all,
+      avg_overdue_duration: null,
+    }));
+  }
+
   private async getAiUsageSummary(spaceId: string, period: AnalyticsPeriod) {
     const rows = await this.prisma.$queryRaw<any[]>`
       SELECT
@@ -674,8 +740,94 @@ export class AnalyticsService {
         COALESCE(AVG(avg_latency_ms), 0)::float AS latency
       FROM mv_ai_usage
       WHERE "spaceId" = ${spaceId} AND day BETWEEN ${period.from} AND ${period.to}
-    `;
+    `.catch(() => this.getAiUsageSummaryFallback(spaceId, period));
     return rows[0] ?? { requests: 0, tokens: 0, latency: 0 };
+  }
+
+  private async getAiUsageSummaryFallback(spaceId: string, period: AnalyticsPeriod) {
+    const aggregate = await this.prisma.aiRequest.aggregate({
+      where: {
+        spaceId,
+        createdAt: { gte: period.from, lte: period.to },
+      },
+      _count: { _all: true },
+      _sum: { tokensIn: true, tokensOut: true },
+      _avg: { latencyMs: true },
+    });
+
+    return [{
+      requests: aggregate._count._all,
+      tokens: Number(aggregate._sum.tokensIn ?? 0) + Number(aggregate._sum.tokensOut ?? 0),
+      latency: Number(aggregate._avg.latencyMs ?? 0),
+    }];
+  }
+
+  private async getAiUsageDailyFallback(spaceId: string, period: AnalyticsPeriod) {
+    const requests = await this.prisma.aiRequest.findMany({
+      where: {
+        spaceId,
+        createdAt: { gte: period.from, lte: period.to },
+      },
+      select: {
+        createdAt: true,
+        tokensIn: true,
+        tokensOut: true,
+        latencyMs: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const buckets = new Map<string, { day: Date; total_requests: number; total_tokens: number; avg_latency_ms: number; latencySamples: number[] }>();
+    for (const request of requests) {
+      const key = request.createdAt.toISOString().slice(0, 10);
+      const bucket = buckets.get(key) ?? {
+        day: new Date(`${key}T00:00:00.000Z`),
+        total_requests: 0,
+        total_tokens: 0,
+        avg_latency_ms: 0,
+        latencySamples: [],
+      };
+      bucket.total_requests += 1;
+      bucket.total_tokens += Number(request.tokensIn ?? 0) + Number(request.tokensOut ?? 0);
+      if (request.latencyMs !== null && request.latencyMs !== undefined) {
+        bucket.latencySamples.push(request.latencyMs);
+      }
+      buckets.set(key, bucket);
+    }
+
+    return Array.from(buckets.values()).map(({ latencySamples, ...bucket }) => ({
+      ...bucket,
+      avg_latency_ms: latencySamples.length
+        ? latencySamples.reduce((sum, latency) => sum + latency, 0) / latencySamples.length
+        : 0,
+    }));
+  }
+
+  private async getBudgetRemaining(spaceId: string) {
+    const period = this.monthPeriod();
+    const [latestPayment, usage] = await Promise.all([
+      this.prisma.paymentTransaction.findFirst({
+        where: { spaceId, status: 'SUCCESS' },
+        orderBy: { createdAt: 'desc' },
+        select: { amountCents: true },
+      }),
+      this.prisma.usageRecord.groupBy({
+        by: ['metric'],
+        where: {
+          spaceId,
+          recordedAt: { gte: period.from, lte: period.to },
+        },
+        _sum: { value: true },
+      }),
+    ]);
+
+    const paidBudget = Number(latestPayment?.amountCents ?? 0) / 100;
+    const usageByMetric = new Map(usage.map((item) => [item.metric, Number(item._sum.value ?? 0)]));
+    const aiTokenSpend = (((usageByMetric.get('AI_TOKENS') as number) ?? 0) / 1000) * 0.005;
+    const storageSpend = (((usageByMetric.get('STORAGE_MB') as number) ?? 0) * 0.002);
+    const memberSpend = (((usageByMetric.get('MEMBERS') as number) ?? 0) * 2);
+
+    return Math.max(0, Number((paidBudget - aiTokenSpend - storageSpend - memberSpend).toFixed(2)));
   }
 
   private weekPeriod(): AnalyticsPeriod {

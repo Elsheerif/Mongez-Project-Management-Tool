@@ -44,7 +44,7 @@ import WeekView from "./sections/WeekView";
 
 export default function CalendarPage() {
   const { setPath, activeBoard: outletBoard } = useOutletContext() || {};
-  const { activeSpace, activeSpaceId, activeBoard, activeBoardId, user } = useAppContext();
+  const { activeSpace, activeSpaceId, activeBoard, activeBoardId, spaces, user } = useAppContext();
   const { t, i18n } = useTranslation();
   const { isRTL } = useLocaleDirection();
   const resolvedBoard = outletBoard || activeBoard;
@@ -62,8 +62,24 @@ export default function CalendarPage() {
   const googlePopupIntervalRef = useRef(null);
 
   const preferencesQuery = useCalendarPreferencesQuery();
-  const googleStatusQuery = useGoogleCalendarStatusQuery(activeSpaceId);
   const preferences = preferencesQuery.data || null;
+
+  const resolvedSpaceId = useMemo(() => {
+    const requestedSpaceId = appliedFilters.spaceId.trim() || activeSpaceId || "";
+    if (!requestedSpaceId) {
+      return "";
+    }
+
+    if (!spaces.length) {
+      return activeSpace?.id || "";
+    }
+
+    return spaces.some((space) => space.id === requestedSpaceId)
+      ? requestedSpaceId
+      : activeSpace?.id || spaces[0]?.id || "";
+  }, [activeSpace?.id, activeSpaceId, appliedFilters.spaceId, spaces]);
+
+  const googleStatusQuery = useGoogleCalendarStatusQuery(activeSpace?.id || "");
 
   const viewTabs = useMemo(() => buildViewTabs(resolvedBoard?.id || activeBoardId, t), [activeBoardId, resolvedBoard?.id, t]);
   const weekdayLabels = useMemo(
@@ -75,12 +91,12 @@ export default function CalendarPage() {
   );
   const legendItems = useMemo(
     () => [
-      { label: t("calendar.legend.0"), className: "bg-sky-100 text-sky-700 border-sky-200" },
-      { label: t("calendar.legend.1"), className: "bg-rose-100 text-rose-700 border-rose-200" },
-      { label: t("calendar.legend.2"), className: "bg-violet-100 text-violet-700 border-violet-200" },
-      { label: t("calendar.legend.3"), className: "bg-amber-100 text-amber-700 border-amber-200" },
-      { label: t("calendar.legend.4"), className: "bg-emerald-100 text-emerald-700 border-emerald-200" },
-      { label: t("calendar.legend.5"), className: "bg-slate-200 text-slate-700 border-slate-300" },
+      { label: t("calendar.legend.0"), className: "bg-sky-100 text-sky-700 border-sky-200 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-300" },
+      { label: t("calendar.legend.1"), className: "bg-rose-100 text-rose-700 border-rose-200 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300" },
+      { label: t("calendar.legend.2"), className: "bg-violet-100 text-violet-700 border-violet-200 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-300" },
+      { label: t("calendar.legend.3"), className: "bg-amber-100 text-amber-700 border-amber-200 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300" },
+      { label: t("calendar.legend.4"), className: "bg-emerald-100 text-emerald-700 border-emerald-200 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300" },
+      { label: t("calendar.legend.5"), className: "bg-slate-200 text-slate-700 border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300" },
     ],
     [t],
   );
@@ -109,8 +125,8 @@ export default function CalendarPage() {
       appliedFilters.boardId,
       appliedFilters.departmentId,
       appliedFilters.holidayCountry,
-      appliedFilters.spaceId,
       preferences?.holidayCountry,
+      resolvedSpaceId,
     ],
   );
 
@@ -177,7 +193,7 @@ export default function CalendarPage() {
       if (current.spaceId === activeSpaceId) return current;
       return { ...current, spaceId: activeSpaceId, departmentId: "", boardId: "" };
     });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeSpaceId]);
 
   // Auto-apply the user's preferred holiday country once preferences have loaded,
@@ -193,7 +209,7 @@ export default function CalendarPage() {
         holidayCountry: preferences.holidayCountry,
       }));
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preferences?.holidayCountry]);
 
   useEffect(() => {
@@ -208,6 +224,31 @@ export default function CalendarPage() {
   }, [appliedFilters]);
 
   useEffect(() => {
+    const fallbackSpaceId = activeSpaceId || spaces[0]?.id || "";
+    if (!fallbackSpaceId) {
+      return;
+    }
+
+    const isAllowedSpace = (spaceId) => !spaceId || spaces.some((space) => space.id === spaceId);
+
+    if (!appliedFilters.spaceId || !isAllowedSpace(appliedFilters.spaceId)) {
+      setAppliedFilters((current) => ({
+        ...current,
+        spaceId: fallbackSpaceId,
+        boardId: current.spaceId === fallbackSpaceId ? current.boardId : "",
+      }));
+    }
+
+    if (!draftFilters.spaceId || !isAllowedSpace(draftFilters.spaceId)) {
+      setDraftFilters((current) => ({
+        ...current,
+        spaceId: fallbackSpaceId,
+        boardId: current.spaceId === fallbackSpaceId ? current.boardId : "",
+      }));
+    }
+  }, [activeSpaceId, appliedFilters.spaceId, draftFilters.spaceId, spaces]);
+
+  useEffect(() => {
     writeStorageValue(CALENDAR_SYSTEM_STORAGE_KEY, calendarSystem);
   }, [calendarSystem]);
 
@@ -220,13 +261,20 @@ export default function CalendarPage() {
   }, []);
 
   const handleConnectGoogle = async () => {
+<<<<<<< HEAD
     if (!activeSpaceId) {
       setGoogleActionError(t("integrations.errors.calendarConnectFailed"));
       return;
     }
     setGoogleActionError("");
+=======
+    if (!activeSpace?.id) {
+      return;
+    }
+
+>>>>>>> 4e005d2235ca8cf4cafc2a6178766927ce2de0cb
     try {
-      const { url } = await calendarService.connectGoogleCalendar(activeSpaceId);
+      const { url } = await calendarService.connectGoogleCalendar(activeSpace.id);
       const safeUrl = getSafeRedirectUrl(url);
 
       if (!safeUrl) {
@@ -267,11 +315,18 @@ export default function CalendarPage() {
   };
 
   const handleSyncGoogle = async () => {
+<<<<<<< HEAD
     if (!activeSpaceId) return;
     setGoogleActionError("");
+=======
+    if (!activeSpace?.id) {
+      return;
+    }
+
+>>>>>>> 4e005d2235ca8cf4cafc2a6178766927ce2de0cb
     setIsSyncing(true);
     try {
-      await calendarService.syncGoogleCalendar(activeSpaceId);
+      await calendarService.syncGoogleCalendar(activeSpace.id);
       googleStatusQuery.refetch();
       calendarEventsQuery.refetch();
     } catch (err) {
@@ -398,7 +453,7 @@ export default function CalendarPage() {
           />
 
           {pageError ? (
-            <div className="rounded-[24px] border border-rose-100 bg-rose-50 px-4 py-3 text-[13px] text-rose-600">{pageError}</div>
+            <div className="rounded-[24px] border border-rose-100 bg-rose-50 px-4 py-3 text-[13px] text-rose-600 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">{pageError}</div>
           ) : null}
 
           {googleActionError ? (

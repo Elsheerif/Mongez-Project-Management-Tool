@@ -6,14 +6,16 @@ import AuthErrorMessage from "../shared/AuthErrorMessage";
 import AuthInput from "../shared/AuthInput";
 import PasswordInput from "../shared/PasswordInput";
 import authService from "../../../services/api/authService";
-import { NavLink } from "react-router";
+import { NavLink, useLocation } from "react-router";
 import { useLocaleDirection } from "../../../hooks/useLocaleDirection";
 import { resolveAuthError } from "../../../utils/authErrorMessage";
+import { consumeReturnPath } from "../../../lib/returnNavigation";
 
 
 const LoginForm = () => {
   const { t } = useTranslation();
   const { isRTL } = useLocaleDirection();
+  const location = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [twoFactorCode, setTwoFactorCode] = useState("");
@@ -70,7 +72,11 @@ const LoginForm = () => {
         password,
         ...(twoFactorRequired ? { twoFactorCode: twoFactorCode.trim() } : {}),
       });
-      window.location.href = "/spaces";
+      window.location.href = consumeReturnPath({
+        fallback: "/spaces",
+        search: location.search,
+        stateFrom: location.state?.from,
+      });
     } catch (error) {
       if (error.response?.status === 428 || error.response?.data?.twoFactorRequired) {
         setTwoFactorRequired(true);

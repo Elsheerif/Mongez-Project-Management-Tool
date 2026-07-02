@@ -2,10 +2,12 @@
 import axios from "axios";
 import {
   getAccessToken,
+  getRefreshToken,
   setTokens,
-  clearTokens,
 } from "./tokenService";
 import { showToastBridge } from "../../context/ToastContext";
+import { buildLoginRedirectPath, getCurrentPath } from "../../lib/returnNavigation";
+import { clearClientSessionData } from "../../lib/sessionCleanup";
 
 export const API_BASE_URL = import.meta.env.VITE_API_URL || "/api/v1";
 const unsafeMethods = new Set(["post", "put", "patch", "delete"]);
@@ -32,6 +34,7 @@ export const getCsrfToken = async (force = false) => {
 const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "/api/v1",
   withCredentials: true,
+  timeout: 10000,
   headers: {
     "Content-Type": "application/json",
   },
@@ -95,30 +98,37 @@ apiClient.interceptors.response.use(
       originalRequest._retry = true;
 
       try {
+        const refreshToken = getRefreshToken();
+
+        if (!refreshToken) {
+          clearClientSessionData();
+          return Promise.reject(new Error("No refresh token available."));
+        }
+
         const response = await axios.post(
           `${API_BASE_URL}/auth/refresh`,
-          {},
+          { refreshToken },
           { withCredentials: true }
         );
 
-        const { accessToken, refreshToken } =
+        const { accessToken: nextAccessToken, refreshToken: nextRefreshToken } =
           response.data?.data ?? response.data;
 
         setTokens({
-          accessToken,
-          refreshToken,
+          accessToken: nextAccessToken,
+          refreshToken: nextRefreshToken,
         });
 
         originalRequest.headers.Authorization = `Bearer ${accessToken}`;
 
         return apiClient(originalRequest);
       } catch (refreshError) {
-        clearTokens();
+        clearClientSessionData();
         if (!isPublicRoute && !shouldSkipRefresh) {
           showToastBridge({ key: "toasts.sessionExpired" }, "error");
           
           setTimeout(() => {
-            window.location.href = '/login';
+            window.location.href = buildLoginRedirectPath(getCurrentPath());
           }, 300);
         }
 

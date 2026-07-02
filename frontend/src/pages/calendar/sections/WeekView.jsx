@@ -32,27 +32,27 @@ export default function WeekView({
             className={`min-h-[340px] rounded-[24px] border p-4 shadow-[0_16px_35px_rgba(15,23,42,0.04)] transition hover:-translate-y-0.5 ${
               isRTL ? "text-right" : "text-left"
             } ${
-              today ? "border-sky-200 bg-sky-50/60" : "border-slate-200 bg-white"
-            } ${isNonWorkingDay ? "bg-slate-100/75" : ""}`}
+              today ? "border-sky-200 bg-sky-50/60 dark:border-sky-500/40 dark:bg-sky-950/20" : "border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800"
+            } ${isNonWorkingDay ? "bg-slate-100/75 dark:bg-slate-900" : ""}`}
           >
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+                <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
                   {formatCalendarWeekdayLabel(date, locale, calendarSystem)}
                 </div>
-                <div className="mt-1 text-[22px] font-black tracking-[-0.05em] text-slate-900">
+                <div className="mt-1 text-[22px] font-black tracking-[-0.05em] text-slate-900 dark:text-slate-100">
                   {formatCalendarDayNumber(date, locale, calendarSystem)}
                 </div>
               </div>
               {isNonWorkingDay ? (
-                <span className="rounded-full bg-slate-200 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.12em] text-slate-600">
+                <span className="rounded-full bg-slate-200 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.12em] text-slate-600 dark:bg-slate-900 dark:text-slate-300">
                   {t("calendar.labels.nonWorking")}
                 </span>
               ) : null}
             </div>
 
             <div className="space-y-2">
-              {dateEvents.length === 0 ? <div className="rounded-2xl border border-dashed border-slate-200 px-3 py-3 text-[12px] text-slate-400">{t("calendar.labels.noEvents")}</div> : null}
+              {dateEvents.length === 0 ? <div className="rounded-2xl border border-dashed border-slate-200 px-3 py-3 text-[12px] text-slate-400 dark:border-slate-700 dark:text-slate-500">{t("calendar.labels.noEvents")}</div> : null}
               {dateEvents.map((event) => (
                 <div key={event.id} className={`rounded-2xl px-3 py-2.5 text-[12px] font-medium leading-5 ${eventClassName(event.type)}`}>
                   <div>{event.title}</div>

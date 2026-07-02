@@ -132,8 +132,8 @@ export default function WhiteBoardPage() {
       const nextScene = {
         elements: Array.isArray(parsed.elements) ? parsed.elements : [],
         appState: {
-          viewBackgroundColor: "#f8fafc",
           ...sanitizeWhiteboardAppState(parsed.appState),
+          viewBackgroundColor: "#ffffff",
         },
         files: parsed.files || {},
       };
@@ -152,15 +152,15 @@ export default function WhiteBoardPage() {
   };
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden bg-[var(--bg-body)]" dir={isRTL ? "rtl" : "ltr"}>
+    <div className="flex flex-1 flex-col overflow-hidden bg-slate-50 dark:bg-slate-900" dir={isRTL ? "rtl" : "ltr"}>
       <main className="mx-auto flex w-full max-w-350 flex-1 flex-col overflow-hidden px-5 py-4">
-        <section className="mb-4 rounded-[28px] border border-slate-200 bg-white p-3 shadow-[0_18px_40px_rgba(15,23,42,0.08)]">
+        <section className="mb-4 rounded-[28px] border border-slate-200 bg-white p-3 shadow-[0_18px_40px_rgba(15,23,42,0.08)] dark:border-slate-700 dark:bg-slate-800">
           <div className={`flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between ${isRTL ? "lg:flex-row-reverse" : ""}`}>
             <div>
-              <p className="text-[18px] font-black uppercase tracking-[0.18em] text-sky-500">{t("whiteboard.title")}</p>
+              <p className="text-[18px] font-black uppercase tracking-[0.18em] text-sky-500 dark:text-sky-400">{t("whiteboard.title")}</p>
          
-              <div className={`mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-400 ${isRTL ? "flex-row-reverse" : ""}`}>
-                <span className="rounded-full bg-slate-100 px-3 py-1 font-semibold text-slate-500">
+              <div className={`mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-400 dark:text-slate-500 ${isRTL ? "flex-row-reverse" : ""}`}>
+                <span className="rounded-full bg-slate-100 px-3 py-1 font-semibold text-slate-500 dark:bg-slate-900 dark:text-slate-300">
                   {formatSavedAt(lastSavedAt, t, locale)}
                 </span>
                 {statusMessage ? <span>{statusMessage}</span> : null}
@@ -172,14 +172,14 @@ export default function WhiteBoardPage() {
                 type="button"
                 onClick={handleImportClick}
                 disabled={isImporting}
-                className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:border-sky-300 hover:text-sky-600"
+                className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:border-sky-300 hover:text-sky-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-sky-500/40 dark:hover:text-sky-300"
               >
                 {isImporting ? t("whiteboard.importing") : t("whiteboard.importJson")}
               </button>
               <button
                 type="button"
                 onClick={handleExportJson}
-                className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:border-sky-300 hover:text-sky-600"
+                className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:border-sky-300 hover:text-sky-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-sky-500/40 dark:hover:text-sky-300"
               >
                 {t("whiteboard.exportJson")}
               </button>
@@ -204,16 +204,18 @@ export default function WhiteBoardPage() {
           className="hidden"
         />
 
-        <section className="h-full overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-[0_28px_55px_rgba(15,23,42,0.1)]">
-          <Excalidraw
-            key={storageKey}
-            initialData={loadedScene}
-            onChange={handleSceneChange}
-            excalidrawAPI={handleExcalidrawApi}
-            theme="light"
-            UIOptions={uiOptions}
-          />
-        </section>
+
+          <div className="h-full overflow-hidden rounded-[22px] border border-slate-200 bg-white shadow-[0_12px_30px_rgba(15,23,42,0.08)] dark:border-slate-700">
+            <Excalidraw
+              key={storageKey}
+              initialData={loadedScene}
+              onChange={handleSceneChange}
+              excalidrawAPI={handleExcalidrawApi}
+              theme="light"
+              UIOptions={uiOptions}
+            />
+          </div>
+      
       </main>
     </div>
   );

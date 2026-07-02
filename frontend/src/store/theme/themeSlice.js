@@ -1,7 +1,8 @@
 import { createSlice } from "@reduxjs/toolkit";
+import { DEFAULT_THEME_MODE, THEME_STORAGE_KEY, getStoredThemeMode } from "../../lib/themeMode";
 
 const initialState = {
-    mode: localStorage.getItem("theme") || "light",
+    mode: getStoredThemeMode(),
 };
 
 const themeSlice = createSlice({
@@ -9,13 +10,13 @@ const themeSlice = createSlice({
     initialState,
     reducers: {
         toggleTheme: (state) => {
-            state.mode = state.mode === "light" ? "dark" : "light";
-            localStorage.setItem("theme", state.mode);
+            state.mode = state.mode === DEFAULT_THEME_MODE ? "dark" : DEFAULT_THEME_MODE;
+            localStorage.setItem(THEME_STORAGE_KEY, state.mode);
         },
 
         setTheme: (state, action) => {
             state.mode = action.payload;
-            localStorage.setItem("theme", state.mode);
+            localStorage.setItem(THEME_STORAGE_KEY, state.mode);
         },
     },
 });

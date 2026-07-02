@@ -19,10 +19,10 @@ export default function MonthView({
   weekdayLabels,
 }) {
   return (
-    <div className="overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-[0_18px_40px_rgba(15,23,42,0.05)]">
-      <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50">
+    <div className="overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-[0_18px_40px_rgba(15,23,42,0.05)] dark:border-slate-700 dark:bg-slate-800">
+      <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
         {weekdayLabels.map((label) => (
-          <div key={label} className="px-3 py-3 text-center text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">
+          <div key={label} className="px-3 py-3 text-center text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
             {label}
           </div>
         ))}
@@ -45,23 +45,23 @@ export default function MonthView({
               key={dateKey}
               type="button"
               onClick={() => onSelectDate(date)}
-              className={`min-h-[138px] border-b p-2.5 transition-colors hover:bg-slate-50 ${
-                isRTL ? "border-l border-slate-200 text-right last:border-l-0" : "border-r border-slate-200 text-left last:border-r-0"
+              className={`min-h-[138px] border-b p-2.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-700/40 ${
+                isRTL ? "border-l border-slate-200 text-right last:border-l-0 dark:border-slate-700" : "border-r border-slate-200 text-left last:border-r-0 dark:border-slate-700"
               } ${
-                isOtherMonth ? "bg-slate-50/60 text-slate-300" : "bg-white"
-              } ${isSelected ? "bg-sky-50/70" : ""} ${isNonWorkingDay ? "bg-slate-100/75" : ""}`}
+                isOtherMonth ? "bg-slate-50/60 text-slate-300 dark:bg-slate-900/70 dark:text-slate-600" : "bg-white dark:bg-slate-800"
+              } ${isSelected ? "bg-sky-50/70 dark:bg-sky-950/20" : ""} ${isNonWorkingDay ? "bg-slate-100/75 dark:bg-slate-900" : ""}`}
             >
               <div className="mb-2 flex items-center justify-between">
                 <span
                   className={`inline-flex h-7 min-w-7 items-center justify-center rounded-full px-2 text-[12px] font-semibold ${
-                    isToday ? "bg-sky-500 text-white" : "text-slate-700"
+                    isToday ? "bg-sky-500 text-white" : "text-slate-700 dark:text-slate-200"
                   }`}
                 >
                   {primaryDayNumber}
                 </span>
-                {secondaryDayNumber ? <span className="text-[10px] font-semibold text-slate-400">{secondaryDayNumber}</span> : null}
+                {secondaryDayNumber ? <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500">{secondaryDayNumber}</span> : null}
                 {isNonWorkingDay ? (
-                  <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] text-slate-600">
+                  <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] text-slate-600 dark:bg-slate-900 dark:text-slate-300">
                     {t("calendar.labels.off")}
                   </span>
                 ) : null}
@@ -74,7 +74,7 @@ export default function MonthView({
                   </div>
                 ))}
                 {dateEvents.length > 3 ? (
-                  <div className="px-1 text-[10px] font-semibold text-slate-400">{t("calendar.labels.more", { count: dateEvents.length - 3 })}</div>
+                  <div className="px-1 text-[10px] font-semibold text-slate-400 dark:text-slate-500">{t("calendar.labels.more", { count: dateEvents.length - 3 })}</div>
                 ) : null}
               </div>
             </button>

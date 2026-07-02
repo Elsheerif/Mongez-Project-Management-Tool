@@ -11,7 +11,7 @@ export function sanitizeWhiteboardAppState(appState) {
 function createEmptyScene() {
   return {
     elements: [],
-    appState: { viewBackgroundColor: "#f8fafc" },
+    appState: { viewBackgroundColor: "#ffffff" },
     files: {},
   };
 }
@@ -30,8 +30,8 @@ function loadScene(storageKey) {
     scene: {
       elements: parsed.elements || [],
       appState: {
-        viewBackgroundColor: "#f8fafc",
         ...sanitizeWhiteboardAppState(parsed.appState),
+        viewBackgroundColor: "#ffffff",
       },
       files: parsed.files || {},
     },

@@ -1,17 +1,42 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { useDispatch } from 'react-redux';
 import { handleOAuthCallback } from '../../services/oauth.service';
 import { FaSpinner, FaCheckCircle, FaExclamationTriangle } from 'react-icons/fa';
 import { useLocaleDirection } from '../../hooks/useLocaleDirection';
 import { resolveAuthError } from '../../utils/authErrorMessage';
+import { consumeReturnPath, resolveReturnPath } from '../../lib/returnNavigation';
+import { queryClient } from '../../lib/queryClient';
+import { clearAuthState } from '../../store/auth/authSlice';
+import { clearClientSessionData } from '../../lib/sessionCleanup';
 
 const OAuthCallbackPage = () => {
+  const dispatch = useDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
   const { t } = useTranslation();
   const { isRTL } = useLocaleDirection();
   const [status, setStatus] = useState('loading');
   const [message, setMessage] = useState('');
+  const returnPath = resolveReturnPath({
+    fallback: '/login',
+    search: location.search,
+    stateFrom: location.state?.from,
+  });
+
+  const getSafePostOAuthTarget = (targetPath) => {
+    if (!targetPath || targetPath === '/') {
+      return '/login';
+    }
+
+    const publicPaths = ['/login', '/register', '/forgot-password', '/verify-email', '/oauth/callback', '/invitation'];
+    if (publicPaths.includes(targetPath)) {
+      return targetPath;
+    }
+
+    return '/login';
+  };
 
   useEffect(() => {
     const result = handleOAuthCallback();
@@ -20,10 +45,26 @@ const OAuthCallbackPage = () => {
       setStatus('success');
       setMessage(t('oauthPage.successTitle'));
 
+      queryClient.invalidateQueries({ queryKey: ['auth', 'session'] });
+
       setTimeout(() => {
-        navigate('/dashboard', { replace: true });
-      }, 1500);
+        const nextPath = getSafePostOAuthTarget(
+          consumeReturnPath({
+            fallback: returnPath,
+            search: location.search,
+            stateFrom: location.state?.from,
+          }),
+        );
+
+        navigate(nextPath, { replace: true });
+      }, 1000);
     } else {
+      clearClientSessionData();
+      queryClient.setQueriesData(
+        { queryKey: ['auth', 'session'] },
+        { isAuthenticated: false, profile: null },
+      );
+      dispatch(clearAuthState());
       setStatus('error');
       setMessage(
         resolveAuthError(
@@ -33,7 +74,7 @@ const OAuthCallbackPage = () => {
         ),
       );
     }
-  }, [navigate, t]);
+  }, [dispatch, location.search, location.state, navigate, returnPath, t]);
 
   if (status === 'loading') {
     return (
@@ -69,13 +110,35 @@ const OAuthCallbackPage = () => {
           <p className="text-slate-500 mt-2">{message}</p>
           <div className="mt-6 space-y-3">
             <button
-              onClick={() => navigate('/login')}
+              onClick={() =>
+                navigate(
+                  getSafePostOAuthTarget(
+                    consumeReturnPath({
+                      fallback: returnPath,
+                      search: location.search,
+                      stateFrom: location.state?.from,
+                    }),
+                  ),
+                  { replace: true },
+                )
+              }
               className="w-full px-6 py-3 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors"
             >
               {t("oauthPage.tryAgain")}
             </button>
             <button
-              onClick={() => navigate('/')}
+              onClick={() =>
+                navigate(
+                  getSafePostOAuthTarget(
+                    consumeReturnPath({
+                      fallback: returnPath,
+                      search: location.search,
+                      stateFrom: location.state?.from,
+                    }),
+                  ),
+                  { replace: true },
+                )
+              }
               className="w-full px-6 py-3 bg-slate-200 text-slate-700 rounded-lg hover:bg-slate-300 transition-colors"
             >
               {t("oauthPage.backHome")}

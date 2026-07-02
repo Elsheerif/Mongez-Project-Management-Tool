@@ -1,5 +1,6 @@
 import apiClient from "./apiClient";
-import { setTokens, clearTokens, getRefreshToken } from "./tokenService";
+import { setTokens, getRefreshToken } from "./tokenService";
+import { clearClientSessionData } from "../../lib/sessionCleanup";
 
 /**
  * Log in user and store tokens
@@ -31,7 +32,7 @@ export const logout = async () => {
     const refreshToken = getRefreshToken();
     await apiClient.post("/auth/logout", refreshToken ? { refreshToken } : {});
   } finally {
-    clearTokens();
+    clearClientSessionData();
   }
 };
 

@@ -1,6 +1,7 @@
 import { FaGoogle, FaMicrosoft, FaWhatsapp } from "react-icons/fa";
 import { useTranslation } from "react-i18next";
 import { useLocaleDirection } from "../../../hooks/useLocaleDirection";
+import { rememberReturnPath } from "../../../lib/returnNavigation";
 
 const providerConfig = {
   google: {
@@ -41,6 +42,7 @@ const SocialAuthButtons = ({
 
         const handleClick = () => {
           if (config.oauthUrl) {
+            rememberReturnPath();
             window.location.href = config.oauthUrl;
           } else {
             onProviderClick?.(provider);
