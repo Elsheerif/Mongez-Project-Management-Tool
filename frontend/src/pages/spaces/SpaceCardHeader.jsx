@@ -8,9 +8,7 @@ import { useEffect } from "react";
 const SpaceCardHeader = ({ space, expanded, onToggle, onInvite, onSettings, onMore }) => {
   const { t } = useTranslation();
   const { isRTL } = useLocaleDirection();
-  useEffect(() => {
-    console.log(space);
-  }, [space]);
+  
 
   return (
     <div
