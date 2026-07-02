@@ -8,10 +8,12 @@ import {
   Param,
   Query,
   Req,
+  Res,
   UseGuards,
   Headers,
   HttpCode,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { SpaceMemberGuard } from '../spaces/guards/space-member.guard';
 import { CalendarService } from './services/calendar.service';
@@ -19,6 +21,45 @@ import { GoogleCalendarService } from './services/google-calendar.service';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+
+const GOOGLE_CALENDAR_SUCCESS_HTML = `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Google Calendar Connected</title>
+    <script>window.close();</script>
+  </head>
+  <body style="font-family: sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; background: #121214; color: #ffffff;">
+    <div style="text-align: center; border: 1px solid #29292e; padding: 2rem; border-radius: 12px; background: #1a1a1e; max-width: 420px;">
+      <h2 style="color: #4ade80; margin-top: 0;">Integration Successful!</h2>
+      <p style="margin-bottom: 0;">Google Calendar has been linked. You can close this window now.</p>
+    </div>
+  </body>
+</html>`;
+
+function renderGoogleCalendarErrorHtml(message: string): string {
+  const safeMessage = message
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+  return `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Google Calendar Connection Failed</title>
+  </head>
+  <body style="font-family: sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; background: #121214; color: #ffffff;">
+    <div style="text-align: center; border: 1px solid #29292e; padding: 2rem; border-radius: 12px; background: #1a1a1e; max-width: 420px;">
+      <h2 style="color: #f87171; margin-top: 0;">Connection Failed</h2>
+      <p style="margin-bottom: 0;">${safeMessage}</p>
+    </div>
+  </body>
+</html>`;
+}
 
 @ApiTags('Calendar')
 @Controller('calendar')
@@ -39,11 +80,15 @@ export class CalendarController {
     @Query('endDate') endDate: string,
     @Query('sources') sources?: string[],
     @Query('holidayCountry') holidayCountry?: string,
+    @Query('departmentId') departmentId?: string,
+    @Query('boardId') boardId?: string,
   ) {
     const parsedSources = typeof sources === 'string' ? [sources] : sources;
     return this.calendarService.getUnifiedFeed(spaceId, startDate, endDate, req.user.userId, {
       sources: parsedSources,
       holidayCountry,
+      departmentId,
+      boardId,
     });
   }
 
@@ -123,25 +168,17 @@ export class CalendarController {
   async googleCallback(
     @Query('code') code: string,
     @Query('state') state: string,
-    @Query('redirectUri') redirectUri?: string,
+    @Query('redirectUri') redirectUri: string | undefined,
+    @Res() res: Response,
   ) {
-    await this.googleCalendarService.handleCallback(code, state, redirectUri);
-    return `
-      <html>
-        <head>
-          <title>Google Calendar Connected</title>
-          <script>
-            window.close();
-          </script>
-        </head>
-        <body style="font-family: sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; background: #121214; color: #ffffff;">
-          <div style="text-align: center; border: 1px solid #29292e; padding: 2rem; border-radius: 12px; background: #1a1a1e;">
-            <h2 style="color: #4ade80;">Integration Successful!</h2>
-            <p>Google Calendar has been linked. You can close this window now.</p>
-          </div>
-        </body>
-      </html>
-    `;
+    try {
+      await this.googleCalendarService.handleCallback(code, state, redirectUri);
+      return res.type('text/html').send(GOOGLE_CALENDAR_SUCCESS_HTML);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Google Calendar connection failed';
+      return res.status(400).type('text/html').send(renderGoogleCalendarErrorHtml(message));
+    }
   }
 
   @Post('google/sync')

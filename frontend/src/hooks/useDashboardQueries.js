@@ -33,15 +33,15 @@ export function useDashboardAnalyticsQuery(spaceId) {
         approverPerformance,
         upcomingDeadlines,
       ] = await Promise.all([
-        analyticsService.getDashboardStats(spaceId).catch(() => ({})),
+        analyticsService.getDashboardStats({ spaceId }).catch(() => ({})),
         analyticsService.getDashboardActivity(spaceId).catch(() => []),
-        analyticsService.getDashboardTaskCompletion(spaceId).catch(() => []),
-        analyticsService.getDashboardPriorityBreakdown(spaceId).catch(() => []),
-        analyticsService.getDashboardTeamLoad(spaceId).catch(() => []),
-        analyticsService.getExecutiveMetrics(spaceId).catch(() => ({})),
-        analyticsService.getSlaMetrics(spaceId).catch(() => ({})),
-        analyticsService.getWorkflowAnalytics(spaceId).catch(() => ({})),
-        analyticsService.getApproverPerformance(spaceId).catch(() => []),
+        analyticsService.getDashboardTaskCompletion({ spaceId }).catch(() => []),
+        analyticsService.getDashboardPriorityBreakdown({ spaceId }).catch(() => []),
+        analyticsService.getDashboardTeamLoad({ spaceId }).catch(() => []),
+        analyticsService.getExecutiveMetrics({ spaceId }).catch(() => ({})),
+        analyticsService.getSlaMetrics({ spaceId }).catch(() => ({})),
+        analyticsService.getWorkflowAnalytics({ spaceId }).catch(() => ({})),
+        analyticsService.getApproverPerformance({ spaceId }).catch(() => []),
         tasksService.searchTasks("", spaceId, { limit: 200 }).then((tasks) =>
           tasks
             .filter((task) => {

@@ -45,12 +45,21 @@ export function getSafeRedirectUrl(rawUrl) {
 
 export function readFilters(activeSpaceId, activeBoardId) {
   const parsed = readStorageJson(STORAGE_KEY, {});
+  // If the stored spaceId belongs to a different space than the active one,
+  // reset it — a stale spaceId causes the SpaceMemberGuard to return 403
+  // because the user isn't a member of the previously-saved space.
+  const storedSpaceId = parsed.spaceId || "";
+  const spaceId = (storedSpaceId && activeSpaceId && storedSpaceId === activeSpaceId)
+    ? storedSpaceId
+    : (activeSpaceId || "");
   return {
-    spaceId: parsed.spaceId || activeSpaceId || "",
+    spaceId,
+    departmentId: parsed.departmentId || "",
     boardId: parsed.boardId || activeBoardId || "",
     holidayCountry: parsed.holidayCountry || "",
   };
 }
+
 
 export function startOfDay(date) {
   const nextDate = new Date(date);

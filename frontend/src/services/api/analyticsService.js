@@ -1,10 +1,19 @@
 import apiClient from "./apiClient";
 import tasksService from "./tasksService";
+import { buildAnalyticsParams } from "../../pages/reports/reportsFilterUtils";
 
-export const getDashboardStats = async (spaceId) => {
+const withAnalyticsParams = (filters, extra = {}) => ({
+  ...buildAnalyticsParams(filters),
+  ...extra,
+});
+
+export const getDashboardStats = async (filters = {}) => {
+  const params = withAnalyticsParams(filters);
+  const spaceId = filters.spaceId;
+
   const [overview, stats] = await Promise.allSettled([
-    apiClient.get("/analytics/overview", { params: { spaceId } }),
-    apiClient.get(`/spaces/${spaceId}/stats`),
+    apiClient.get("/analytics/overview", { params }),
+    spaceId ? apiClient.get(`/spaces/${spaceId}/stats`) : Promise.resolve({ data: {} }),
   ]);
 
   return {
@@ -17,7 +26,6 @@ export const getDashboardActivity = async (spaceId) => {
   const response = await apiClient.get(`/spaces/${spaceId}/audit-logs`, {
     params: { spaceId, limit: 6 },
   });
-  // Backend returns a raw array of audit logs; keep the paginated shapes as fallbacks.
   return (
     response.data?.data?.items ||
     response.data?.logs ||
@@ -25,19 +33,19 @@ export const getDashboardActivity = async (spaceId) => {
   );
 };
 
-export const getDashboardTaskCompletion = async (spaceId, period = "month") => {
+export const getDashboardTaskCompletion = async (filters = {}) => {
   const response = await apiClient.get("/analytics/tasks", {
-    params: { spaceId, period },
+    params: withAnalyticsParams(filters),
   });
   return response.data?.weeklyCompletion || [];
 };
 
-export const getDashboardPriorityBreakdown = async (spaceId) => {
-  if (!spaceId) return [];
-  // Try the analytics endpoint first for server-side aggregation
+export const getDashboardPriorityBreakdown = async (filters = {}) => {
+  if (!filters.spaceId) return [];
+
   try {
-    const response = await apiClient.get('/analytics/tasks', {
-      params: { spaceId, period: 'month', groupBy: 'priority' },
+    const response = await apiClient.get("/analytics/tasks", {
+      params: withAnalyticsParams(filters, { groupBy: "priority" }),
     });
     const items = response.data?.breakdown?.data?.items;
     if (Array.isArray(items) && items.length > 0) {
@@ -47,8 +55,7 @@ export const getDashboardPriorityBreakdown = async (spaceId) => {
     // Fall through to client-side counting if analytics endpoint fails
   }
 
-  // Fallback: client-side task counting
-  const tasks = await tasksService.searchTasks("", spaceId, { limit: 100 });
+  const tasks = await tasksService.searchTasks("", filters.spaceId, { limit: 100 });
   const counts = tasks.reduce((accumulator, task) => {
     const key = task.priority || "MEDIUM";
     accumulator[key] = (accumulator[key] || 0) + 1;
@@ -58,45 +65,59 @@ export const getDashboardPriorityBreakdown = async (spaceId) => {
   return Object.entries(counts).map(([label, count]) => ({ label, count }));
 };
 
-export const getDashboardTeamLoad = async (spaceId) => {
+export const getDashboardTeamLoad = async (filters = {}) => {
   const response = await apiClient.get("/analytics/team", {
-    params: { spaceId, period: "month" },
+    params: withAnalyticsParams(filters),
   });
   return response.data?.members || [];
 };
 
-export const getExecutiveMetrics = async (spaceId) => {
-  const response = await apiClient.get("/analytics/executive", { params: { spaceId } });
+export const getExecutiveMetrics = async (filters = {}) => {
+  const response = await apiClient.get("/analytics/executive", {
+    params: buildAnalyticsParams(filters),
+  });
   return response.data || {};
 };
 
-export const getSlaMetrics = async (spaceId) => {
-  const response = await apiClient.get("/analytics/approvals", { params: { spaceId } });
+export const getSlaMetrics = async (filters = {}) => {
+  const response = await apiClient.get("/analytics/approvals", {
+    params: withAnalyticsParams(filters),
+  });
   return response.data || {};
 };
 
-export const getWorkflowAnalytics = async (spaceId) => {
-  const response = await apiClient.get("/analytics/workflows", { params: { spaceId } });
+export const getWorkflowAnalytics = async (filters = {}) => {
+  const response = await apiClient.get("/analytics/workflows", {
+    params: withAnalyticsParams(filters),
+  });
   return response.data || {};
 };
 
-export const getApproverPerformance = async (spaceId) => {
-  const response = await apiClient.get("/analytics/team", { params: { spaceId, role: "APPROVER" } });
+export const getApproverPerformance = async (filters = {}) => {
+  const response = await apiClient.get("/analytics/team", {
+    params: withAnalyticsParams(filters, { role: "APPROVER" }),
+  });
   return response.data?.members || [];
 };
 
-export const getDashboardFlow = async (spaceId) => {
-  const response = await apiClient.get("/analytics/flow", { params: { spaceId, period: "month" } });
+export const getDashboardFlow = async (filters = {}) => {
+  const response = await apiClient.get("/analytics/flow", {
+    params: withAnalyticsParams(filters),
+  });
   return response.data?.data?.items || [];
 };
 
-export const getDashboardPerformers = async (spaceId) => {
-  const response = await apiClient.get("/analytics/performers", { params: { spaceId } });
+export const getDashboardPerformers = async (filters = {}) => {
+  const response = await apiClient.get("/analytics/performers", {
+    params: withAnalyticsParams(filters),
+  });
   return response.data?.data?.items || [];
 };
 
-export const getDashboardInsights = async (spaceId) => {
-  const response = await apiClient.get("/analytics/insights", { params: { spaceId } });
+export const getDashboardInsights = async (filters = {}) => {
+  const response = await apiClient.get("/analytics/insights", {
+    params: buildAnalyticsParams(filters),
+  });
   return response.data?.data?.items || [];
 };
 

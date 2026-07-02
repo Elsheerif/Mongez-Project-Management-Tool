@@ -10,6 +10,7 @@ import {
   useGoogleCalendarStatusQuery,
 } from "../../hooks/useCalendarQueries";
 import calendarService from "../../services/api/calendarService";
+import { getErrorMessage } from "../../utils/errorMessage";
 import CalendarBoardSkeleton from "./CalendarBoardSkeleton";
 import {
   CALENDAR_SYSTEM_STORAGE_KEY,
@@ -54,8 +55,10 @@ export default function CalendarPage() {
   const [calendarView, setCalendarView] = useState("month");
   const [draftFilters, setDraftFilters] = useState(() => readFilters(activeSpaceId, activeBoardId));
   const [appliedFilters, setAppliedFilters] = useState(() => readFilters(activeSpaceId, activeBoardId));
+
   const [selectedDayEventsExpanded, setSelectedDayEventsExpanded] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [googleActionError, setGoogleActionError] = useState("");
   const googlePopupIntervalRef = useRef(null);
 
   const preferencesQuery = useCalendarPreferencesQuery();
@@ -97,13 +100,14 @@ export default function CalendarPage() {
   const resolvedAppliedFilters = useMemo(
     () => ({
       spaceId: appliedFilters.spaceId.trim() || activeSpaceId || "",
-      boardId: appliedFilters.boardId.trim() || activeBoardId || "",
+      departmentId: appliedFilters.departmentId?.trim() || "",
+      boardId: appliedFilters.boardId?.trim() || "",
       holidayCountry: appliedFilters.holidayCountry.trim() || preferences?.holidayCountry || "",
     }),
     [
-      activeBoardId,
       activeSpaceId,
       appliedFilters.boardId,
+      appliedFilters.departmentId,
       appliedFilters.holidayCountry,
       appliedFilters.spaceId,
       preferences?.holidayCountry,
@@ -114,7 +118,8 @@ export default function CalendarPage() {
     from: formatDateKey(visibleRange.start),
     to: formatDateKey(visibleRange.end),
     spaceId: resolvedAppliedFilters.spaceId,
-    boardId: resolvedAppliedFilters.boardId,
+    departmentId: resolvedAppliedFilters.departmentId || undefined,
+    boardId: resolvedAppliedFilters.boardId || undefined,
     holidayCountry: resolvedAppliedFilters.holidayCountry,
     enabled: Boolean(visibleRange.start && visibleRange.end),
   });
@@ -159,6 +164,38 @@ export default function CalendarPage() {
   const nonWorkingDaySet = useMemo(() => new Set(nonWorkingEntries.map((entry) => entry.dateKey)), [nonWorkingEntries]);
   const nonWorkingCountryLabel = draftFilters.holidayCountry || preferences?.holidayCountry || t("calendar.labels.noCountry");
 
+  // When the active space becomes available (AppContext loads after component mount),
+  // or when the user switches spaces, reset the spaceId filter to the current space.
+  // Without this, a stale spaceId from localStorage causes 403 from SpaceMemberGuard.
+  useEffect(() => {
+    if (!activeSpaceId) return;
+    setAppliedFilters((current) => {
+      if (current.spaceId === activeSpaceId) return current;
+      return { ...current, spaceId: activeSpaceId, departmentId: "", boardId: "" };
+    });
+    setDraftFilters((current) => {
+      if (current.spaceId === activeSpaceId) return current;
+      return { ...current, spaceId: activeSpaceId, departmentId: "", boardId: "" };
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSpaceId]);
+
+  // Auto-apply the user's preferred holiday country once preferences have loaded,
+  // but only if the user hasn't already set one manually.
+  useEffect(() => {
+    if (preferences?.holidayCountry && !appliedFilters.holidayCountry) {
+      setAppliedFilters((current) => ({
+        ...current,
+        holidayCountry: preferences.holidayCountry,
+      }));
+      setDraftFilters((current) => ({
+        ...current,
+        holidayCountry: preferences.holidayCountry,
+      }));
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preferences?.holidayCountry]);
+
   useEffect(() => {
     setPath?.([
       { name: activeSpace?.name || t("common.workspace"), color: "text-slate-400", ref: "/dashboard" },
@@ -183,11 +220,17 @@ export default function CalendarPage() {
   }, []);
 
   const handleConnectGoogle = async () => {
+    if (!activeSpaceId) {
+      setGoogleActionError(t("integrations.errors.calendarConnectFailed"));
+      return;
+    }
+    setGoogleActionError("");
     try {
       const { url } = await calendarService.connectGoogleCalendar(activeSpaceId);
       const safeUrl = getSafeRedirectUrl(url);
 
       if (!safeUrl) {
+        setGoogleActionError(t("integrations.errors.calendarUrlMissing"));
         return;
       }
 
@@ -217,18 +260,24 @@ export default function CalendarPage() {
         }
       }, 1000);
     } catch (err) {
-      console.error("Failed to connect Google Calendar:", err);
+      setGoogleActionError(
+        getErrorMessage(err, t("integrations.errors.calendarConnectFailed")),
+      );
     }
   };
 
   const handleSyncGoogle = async () => {
+    if (!activeSpaceId) return;
+    setGoogleActionError("");
     setIsSyncing(true);
     try {
       await calendarService.syncGoogleCalendar(activeSpaceId);
       googleStatusQuery.refetch();
       calendarEventsQuery.refetch();
     } catch (err) {
-      console.error("Failed to sync Google Calendar:", err);
+      setGoogleActionError(
+        getErrorMessage(err, t("integrations.errors.calendarSyncFailed")),
+      );
     } finally {
       setIsSyncing(false);
     }
@@ -264,23 +313,50 @@ export default function CalendarPage() {
   const handleApplyFilters = () => {
     setAppliedFilters({
       spaceId: draftFilters.spaceId.trim(),
-      boardId: draftFilters.boardId.trim(),
+      departmentId: draftFilters.departmentId?.trim() || "",
+      boardId: draftFilters.boardId?.trim() || "",
       holidayCountry: draftFilters.holidayCountry.trim().toUpperCase(),
     });
     setSelectedDayEventsExpanded(false);
   };
 
+  const handleScopeFiltersChange = (patch) => {
+    const nextDraft = {
+      ...draftFilters,
+      ...patch,
+    };
+    setDraftFilters(nextDraft);
+    setAppliedFilters({
+      spaceId: nextDraft.spaceId.trim(),
+      departmentId: nextDraft.departmentId?.trim() || "",
+      boardId: nextDraft.boardId?.trim() || "",
+      holidayCountry: nextDraft.holidayCountry.trim().toUpperCase(),
+    });
+    setSelectedDayEventsExpanded(false);
+  };
+
   const handleUseActiveWorkspace = () => {
-    setDraftFilters((current) => ({
-      ...current,
+    const activeDepartmentId = resolvedBoard?.departmentId || "";
+    const nextDraft = {
+      ...draftFilters,
       spaceId: activeSpaceId || "",
+      departmentId: activeDepartmentId,
       boardId: activeBoardId || "",
-    }));
+    };
+    setDraftFilters(nextDraft);
+    setAppliedFilters({
+      spaceId: nextDraft.spaceId.trim(),
+      departmentId: nextDraft.departmentId?.trim() || "",
+      boardId: nextDraft.boardId?.trim() || "",
+      holidayCountry: nextDraft.holidayCountry.trim().toUpperCase(),
+    });
+    setSelectedDayEventsExpanded(false);
   };
 
   const handleClearFilters = () => {
     const nextFilters = {
       spaceId: activeSpaceId || "",
+      departmentId: "",
       boardId: "",
       holidayCountry: preferences?.holidayCountry || "",
     };
@@ -325,6 +401,12 @@ export default function CalendarPage() {
             <div className="rounded-[24px] border border-rose-100 bg-rose-50 px-4 py-3 text-[13px] text-rose-600">{pageError}</div>
           ) : null}
 
+          {googleActionError ? (
+            <div className="rounded-[24px] border border-rose-100 bg-rose-50 px-4 py-3 text-[13px] text-rose-600">
+              {googleActionError}
+            </div>
+          ) : null}
+
           <section className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_330px]">
             <div className="space-y-5">
               <CalendarFiltersPanel
@@ -333,6 +415,7 @@ export default function CalendarPage() {
                 isRTL={isRTL}
                 onApplyFilters={handleApplyFilters}
                 onClearFilters={handleClearFilters}
+                onScopeFiltersChange={handleScopeFiltersChange}
                 onUpdateDraftFilters={setDraftFilters}
                 onUseActiveWorkspace={handleUseActiveWorkspace}
                 preferences={preferences}

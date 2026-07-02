@@ -19,8 +19,20 @@ export class AnalyticsController {
   @Get('analytics/overview')
   @RequirePermissions(['read', 'analytics'])
   @ApiOperation({ summary: 'Project health score + key KPIs' })
-  async getOverview(@Query('spaceId') spaceId: string) {
-    return this.analytics.getOverview(spaceId);
+  async getOverview(
+    @Query('spaceId') spaceId: string,
+    @Query('departmentId') departmentId?: string,
+    @Query('boardId') boardId?: string,
+    @Query('userId') userId?: string,
+    @Query('period') period?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    return this.analytics.getOverview(
+      spaceId,
+      { departmentId, boardId, userId },
+      this.toPeriod(period, from, to),
+    );
   }
 
   @Get('analytics/executive')
@@ -35,11 +47,20 @@ export class AnalyticsController {
   @ApiOperation({ summary: 'Task velocity & completion rate' })
   async getTaskMetrics(
     @Query('spaceId') spaceId: string,
-    @Query('boardId') _boardId: string,
-    @Query('period') period: string,
-    @Query('groupBy') groupBy: string,
+    @Query('departmentId') departmentId?: string,
+    @Query('boardId') boardId?: string,
+    @Query('userId') userId?: string,
+    @Query('period') period?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('groupBy') groupBy?: string,
   ) {
-    return this.analytics.getTaskMetrics(spaceId, this.toPeriod(period), groupBy);
+    return this.analytics.getTaskMetrics(
+      spaceId,
+      this.toPeriod(period, from, to),
+      groupBy,
+      { departmentId, boardId, userId },
+    );
   }
 
   @Get('analytics/team')
@@ -47,10 +68,20 @@ export class AnalyticsController {
   @ApiOperation({ summary: 'Per-member performance' })
   async getTeamMetrics(
     @Query('spaceId') spaceId: string,
-    @Query('period') period: string,
-    @Query('role') role: string,
+    @Query('period') period?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('role') role?: string,
+    @Query('departmentId') departmentId?: string,
+    @Query('boardId') boardId?: string,
+    @Query('userId') userId?: string,
   ) {
-    return this.analytics.getTeamMetrics(spaceId, this.toPeriod(period), role);
+    return this.analytics.getTeamMetrics(
+      spaceId,
+      this.toPeriod(period, from, to),
+      role,
+      { departmentId, boardId, userId },
+    );
   }
 
   @Get('analytics/workflows')
@@ -78,23 +109,49 @@ export class AnalyticsController {
   @ApiOperation({ summary: 'Cumulative flow diagram data' })
   async getFlowMetrics(
     @Query('spaceId') spaceId: string,
-    @Query('period') period: string,
+    @Query('departmentId') departmentId?: string,
+    @Query('boardId') boardId?: string,
+    @Query('userId') userId?: string,
+    @Query('period') period?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
   ) {
-    return this.analytics.getFlowMetrics(spaceId, this.toPeriod(period));
+    return this.analytics.getFlowMetrics(
+      spaceId,
+      this.toPeriod(period, from, to),
+      { departmentId, boardId, userId },
+    );
   }
 
   @Get('analytics/performers')
   @RequirePermissions(['read', 'analytics'])
   @ApiOperation({ summary: 'Top performers based on completed tasks' })
-  async getTopPerformers(@Query('spaceId') spaceId: string) {
-    return this.analytics.getTopPerformers(spaceId);
+  async getTopPerformers(
+    @Query('spaceId') spaceId: string,
+    @Query('departmentId') departmentId?: string,
+    @Query('boardId') boardId?: string,
+    @Query('userId') userId?: string,
+    @Query('period') period?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    return this.analytics.getTopPerformers(
+      spaceId,
+      this.toPeriod(period, from, to),
+      { departmentId, boardId, userId },
+    );
   }
 
   @Get('analytics/insights')
   @RequirePermissions(['read', 'analytics'])
   @ApiOperation({ summary: 'AI generated insights text for dashboard' })
-  async getAiInsights(@Query('spaceId') spaceId: string) {
-    return this.analytics.getDashboardAiInsights(spaceId);
+  async getAiInsights(
+    @Query('spaceId') spaceId: string,
+    @Query('departmentId') departmentId?: string,
+    @Query('boardId') boardId?: string,
+    @Query('userId') userId?: string,
+  ) {
+    return this.analytics.getDashboardAiInsights(spaceId, { departmentId, boardId, userId });
   }
 
   @Get('analytics/ai')
@@ -141,21 +198,30 @@ export class AnalyticsController {
     });
   }
 
-  private toPeriod(period?: string) {
+  private toPeriod(period?: string, fromParam?: string, toParam?: string) {
     const to = new Date();
+    if (period === 'custom' && fromParam && toParam) {
+      const from = new Date(fromParam);
+      const customTo = new Date(toParam);
+      customTo.setHours(23, 59, 59, 999);
+      return { from, to: customTo };
+    }
+
     const from = new Date();
     switch (period) {
       case 'week':
         from.setDate(from.getDate() - 7);
         break;
-      case 'month':
-        from.setMonth(from.getMonth() - 1);
-        break;
       case 'quarter':
         from.setMonth(from.getMonth() - 3);
         break;
+      case 'year':
+        from.setFullYear(from.getFullYear() - 1);
+        break;
+      case 'month':
       default:
         from.setMonth(from.getMonth() - 1);
+        break;
     }
     return { from, to };
   }

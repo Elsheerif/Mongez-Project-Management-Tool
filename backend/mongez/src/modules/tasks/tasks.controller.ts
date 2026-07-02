@@ -42,10 +42,17 @@ export class TasksController {
   @Get('tasks/search')
   @UseGuards(SpaceMemberGuard)
   @ApiOperation({ summary: 'Full-text search across space' })
-  async search(@Query('q') query: string, @Query('spaceId') spaceId: string, @Query() pagination: PaginationDto) {
-    const skip = (pagination.page - 1) * pagination.limit;
-    const { data, total } = await this.tasksService.search(query, spaceId, skip, pagination.limit);
-    return paginate(data, total, pagination.page, pagination.limit);
+  async search(
+    @Query('q') query: string,
+    @Query('spaceId') spaceId: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const pageNum = page ? parseInt(page, 10) : 1;
+    const limitNum = limit ? parseInt(limit, 10) : 20;
+    const skip = (pageNum - 1) * limitNum;
+    const { data, total } = await this.tasksService.search(query, spaceId, skip, limitNum);
+    return paginate(data, total, pageNum, limitNum);
   }
 
   @Get('tasks/me/assigned')

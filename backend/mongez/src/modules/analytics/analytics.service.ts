@@ -3,6 +3,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { QUEUE_NAMES, JOB_NAMES } from '../../infrastructure/queue/queue.constants';
+import { AnalyticsScope, buildTaskWhere, resolveAnalyticsScope } from './analytics-scope.util';
 
 export interface HealthScore {
   score: number;
@@ -29,12 +30,12 @@ export class AnalyticsService {
    * Weighted project health score (0-100) with letter grade.
    * 40% completion rate, 30% overdue penalty, 20% approval SLA, 10% AI risk count.
    */
-  async getHealthScore(spaceId: string): Promise<HealthScore> {
+  async getHealthScore(scope: AnalyticsScope): Promise<HealthScore> {
     const [completionRate, overduePercent, approvalSla, aiRiskCount] = await Promise.all([
-      this.getCompletionRate(spaceId),
-      this.getOverduePercent(spaceId),
-      this.getApprovalSla(spaceId),
-      this.getActiveRiskCount(spaceId),
+      this.getCompletionRate(scope),
+      this.getOverduePercent(scope),
+      this.getApprovalSla(scope.spaceId),
+      this.getActiveRiskCount(scope.spaceId),
     ]);
 
     const score = Math.round(
@@ -57,11 +58,29 @@ export class AnalyticsService {
   /**
    * High-level KPI overview for a space dashboard.
    */
-  async getOverview(spaceId: string) {
+  async getOverview(
+    spaceId: string,
+    scopeFilters: Partial<AnalyticsScope> = {},
+    _period?: AnalyticsPeriod,
+  ) {
+    const scope = resolveAnalyticsScope(
+      spaceId,
+      scopeFilters.departmentId,
+      scopeFilters.boardId,
+      scopeFilters.userId,
+    );
+
+    const membershipWhere: any = { spaceId };
+    if (scope.departmentId) {
+      membershipWhere.departmentId = scope.departmentId;
+    }
+
     const [healthScore, taskSummary, memberCount, pendingApprovals, aiUsage] = await Promise.all([
-      this.getHealthScore(spaceId),
-      this.getTaskSummary(spaceId),
-      this.prisma.membership.count({ where: { spaceId } }),
+      this.getHealthScore(scope),
+      this.getTaskSummary(scope),
+      scope.userId
+        ? 1
+        : this.prisma.membership.count({ where: membershipWhere }),
       this.prisma.workflowInstance.count({
         where: { spaceId, status: { in: ['PENDING', 'IN_PROGRESS'] } },
       }),
@@ -80,18 +99,30 @@ export class AnalyticsService {
   /**
    * Task velocity & completion from the materialized view (weekly buckets) or priority breakdown.
    */
-  async getTaskMetrics(spaceId: string, period: AnalyticsPeriod, groupBy?: string) {
+  async getTaskMetrics(
+    spaceId: string,
+    period: AnalyticsPeriod,
+    groupBy?: string,
+    scopeFilters: Partial<AnalyticsScope> = {},
+  ) {
+    const scope = resolveAnalyticsScope(
+      spaceId,
+      scopeFilters.departmentId,
+      scopeFilters.boardId,
+      scopeFilters.userId,
+    );
+
     if (groupBy === 'priority') {
       const grouped = await this.prisma.task.groupBy({
         by: ['priority'],
-        where: { board: { department: { spaceId } }, isArchived: false },
+        where: buildTaskWhere(scope),
         _count: { _all: true },
       });
       return { breakdown: { data: { items: grouped.map(g => ({ label: g.priority, count: g._count._all })) } } };
     }
 
     const tasks = await this.prisma.task.findMany({
-      where: { board: { department: { spaceId } }, isArchived: false, createdAt: { gte: period.from, lte: period.to } },
+      where: buildTaskWhere(scope, { createdAt: { gte: period.from, lte: period.to } }),
       select: { status: true, createdAt: true },
     });
 
@@ -128,12 +159,12 @@ export class AnalyticsService {
     const overdueTasks = await this.prisma.taskAssignment.groupBy({
       by: ['userId'],
       where: {
+        ...(scope.userId ? { userId: scope.userId } : {}),
         task: {
-          board: { department: { spaceId } },
+          ...buildTaskWhere(scope),
           status: { notIn: ['DONE', 'CANCELLED'] },
           dueDate: { lt: new Date() },
-          isArchived: false,
-        }
+        },
       },
       _count: { _all: true },
       orderBy: { _count: { userId: 'desc' } },
@@ -204,11 +235,23 @@ export class AnalyticsService {
   /**
    * Per-member performance (completion, overdue, approval activity).
    */
-  async getTeamMetrics(spaceId: string, period: AnalyticsPeriod, role?: string) {
+  async getTeamMetrics(
+    spaceId: string,
+    period: AnalyticsPeriod,
+    role?: string,
+    scopeFilters: Partial<AnalyticsScope> = {},
+  ) {
     // Ensure we have valid Date objects – fall back to a 30-day window if the
     // caller passes an invalid date (e.g. undefined period string from the frontend).
     const safeTo = period.to instanceof Date && !isNaN(period.to.getTime()) ? period.to : new Date();
     const safeFrom = period.from instanceof Date && !isNaN(period.from.getTime()) ? period.from : new Date(safeTo.getTime() - 30 * 24 * 3600 * 1000);
+
+    const scope = resolveAnalyticsScope(
+      spaceId,
+      scopeFilters.departmentId,
+      scopeFilters.boardId,
+      scopeFilters.userId,
+    );
 
     const [overdue, approvals] = await Promise.all([
       // Cast avg_overdue_duration from interval → text so Prisma can deserialize it.
@@ -257,7 +300,9 @@ export class AnalyticsService {
     approvalCountByUser.forEach((_v, k) => memberIds.add(k));
     overdueByUser.forEach((_v, k) => memberIds.add(k as string));
 
-    const members = Array.from(memberIds).map((id) => {
+    const members = Array.from(memberIds)
+      .filter((id) => !scope.userId || id === scope.userId)
+      .map((id) => {
       const user = userMap.get(id);
       const od: any = overdueByUser.get(id);
       return {
@@ -413,9 +458,20 @@ export class AnalyticsService {
    * Cumulative flow diagram data.
    * Without daily snapshots, we estimate by tracking task created vs completed dates.
    */
-  async getFlowMetrics(spaceId: string, period: AnalyticsPeriod) {
+  async getFlowMetrics(
+    spaceId: string,
+    period: AnalyticsPeriod,
+    scopeFilters: Partial<AnalyticsScope> = {},
+  ) {
+    const scope = resolveAnalyticsScope(
+      spaceId,
+      scopeFilters.departmentId,
+      scopeFilters.boardId,
+      scopeFilters.userId,
+    );
+
     const tasks = await this.prisma.task.findMany({
-      where: { board: { department: { spaceId } }, isArchived: false, createdAt: { gte: period.from } },
+      where: buildTaskWhere(scope, { createdAt: { gte: period.from, lte: period.to } }),
       select: { status: true, createdAt: true, updatedAt: true },
     });
 
@@ -455,13 +511,26 @@ export class AnalyticsService {
   /**
    * Top performers based on completed tasks.
    */
-  async getTopPerformers(spaceId: string) {
+  async getTopPerformers(
+    spaceId: string,
+    period: AnalyticsPeriod,
+    scopeFilters: Partial<AnalyticsScope> = {},
+  ) {
+    const scope = resolveAnalyticsScope(
+      spaceId,
+      scopeFilters.departmentId,
+      scopeFilters.boardId,
+      scopeFilters.userId,
+    );
+
     const completedTasks = await this.prisma.taskAssignment.groupBy({
       by: ['userId'],
       where: {
+        ...(scope.userId ? { userId: scope.userId } : {}),
         task: {
-          board: { department: { spaceId } },
+          ...buildTaskWhere(scope),
           status: 'DONE',
+          updatedAt: { gte: period.from, lte: period.to },
         },
       },
       _count: { _all: true },
@@ -497,8 +566,14 @@ export class AnalyticsService {
   /**
    * Generates textual insights for the dashboard.
    */
-  async getDashboardAiInsights(spaceId: string) {
-    const health = await this.getHealthScore(spaceId);
+  async getDashboardAiInsights(spaceId: string, scopeFilters: Partial<AnalyticsScope> = {}) {
+    const scope = resolveAnalyticsScope(
+      spaceId,
+      scopeFilters.departmentId,
+      scopeFilters.boardId,
+      scopeFilters.userId,
+    );
+    const health = await this.getHealthScore(scope);
     const insights: any[] = [];
 
     if (health.completionRate > 50) {
@@ -536,30 +611,22 @@ export class AnalyticsService {
 
   // ── Helpers ──────────────────────────────────────────────────
 
-  private async getCompletionRate(spaceId: string): Promise<number> {
+  private async getCompletionRate(scope: AnalyticsScope): Promise<number> {
     const [total, done] = await Promise.all([
-      this.prisma.task.count({
-        where: { board: { department: { spaceId } }, isArchived: false },
-      }),
-      this.prisma.task.count({
-        where: { board: { department: { spaceId } }, isArchived: false, status: 'DONE' },
-      }),
+      this.prisma.task.count({ where: buildTaskWhere(scope) }),
+      this.prisma.task.count({ where: buildTaskWhere(scope, { status: 'DONE' }) }),
     ]);
     return total === 0 ? 100 : Math.round((done / total) * 100);
   }
 
-  private async getOverduePercent(spaceId: string): Promise<number> {
+  private async getOverduePercent(scope: AnalyticsScope): Promise<number> {
     const [total, overdue] = await Promise.all([
+      this.prisma.task.count({ where: buildTaskWhere(scope) }),
       this.prisma.task.count({
-        where: { board: { department: { spaceId } }, isArchived: false },
-      }),
-      this.prisma.task.count({
-        where: {
-          board: { department: { spaceId } },
-          isArchived: false,
+        where: buildTaskWhere(scope, {
           dueDate: { lt: new Date() },
           status: { notIn: ['DONE', 'CANCELLED'] },
-        },
+        }),
       }),
     ]);
     return total === 0 ? 0 : Math.round((overdue / total) * 100);
@@ -589,10 +656,10 @@ export class AnalyticsService {
     }
   }
 
-  private async getTaskSummary(spaceId: string) {
+  private async getTaskSummary(scope: AnalyticsScope) {
     const statusGroups = await this.prisma.task.groupBy({
       by: ['status'],
-      where: { board: { department: { spaceId } }, isArchived: false },
+      where: buildTaskWhere(scope),
       _count: { _all: true },
     });
 

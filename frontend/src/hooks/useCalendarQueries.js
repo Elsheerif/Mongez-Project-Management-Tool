@@ -8,20 +8,32 @@ export function useCalendarPreferencesQuery() {
   });
 }
 
-export function useCalendarEventsQuery({ from, to, spaceId, boardId, holidayCountry, enabled = true }) {
+export function useCalendarEventsQuery({
+  from,
+  to,
+  spaceId,
+  departmentId,
+  boardId,
+  holidayCountry,
+  enabled = true,
+}) {
   return useQuery({
-    queryKey: ["calendar", "events", from, to, spaceId, boardId, holidayCountry],
+    queryKey: ["calendar", "events", from, to, spaceId, departmentId, boardId, holidayCountry],
     queryFn: () =>
       calendarService.fetchCalendarEvents({
         from,
         to,
         spaceId,
+        departmentId,
         boardId,
         holidayCountry,
       }),
-    enabled: enabled && Boolean(from) && Boolean(to),
+    // Must have spaceId — otherwise the backend SpaceMemberGuard returns 403
+    enabled: enabled && Boolean(from) && Boolean(to) && Boolean(spaceId),
+    staleTime: 2 * 60 * 1000, // 2 minutes
   });
 }
+
 
 export function useGoogleCalendarStatusQuery(spaceId) {
   return useQuery({

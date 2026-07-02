@@ -5,9 +5,9 @@ import PerformerRow from "../../components/reports/PerformerRow";
 
 import { useTopPerformers } from "../../hooks/api/useAnalytics";
 
-const TopPerformersList = ({ spaceId, period }) => {
+const TopPerformersList = ({ filters }) => {
   const { t } = useTranslation();
-  const { data: performers = [] } = useTopPerformers(spaceId, period);
+  const { data: performers = [] } = useTopPerformers(filters);
 
   return (
     <ChartCard title={t("reportsPage.topPerformers")}>
