@@ -11,12 +11,17 @@ export function runLanguageTransition(nextLanguage, applyChange) {
   root.classList.add("language-switching", nextLanguage === "ar" ? "language-switch-rtl" : "language-switch-ltr");
 
   if (!prefersReducedMotion && document.startViewTransition) {
-    const transition = document.startViewTransition(applyChange);
+    const transition = document.startViewTransition(async () => {
+      await applyChange();
+    });
     transition.finished.finally(finishLanguageMotion);
     return transition;
   }
 
-  applyChange();
-  window.setTimeout(finishLanguageMotion, LANGUAGE_TRANSITION_DURATION);
+  // Fallback
+  (async () => {
+    await applyChange();
+    window.setTimeout(finishLanguageMotion, LANGUAGE_TRANSITION_DURATION);
+  })();
   return null;
 }

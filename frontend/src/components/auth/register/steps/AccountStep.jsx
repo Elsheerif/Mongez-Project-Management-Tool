@@ -8,7 +8,7 @@ import PasswordInput from "../../shared/PasswordInput";
 import SocialAuthButtons from "../../shared/SocialAuthButtons";
 import { useLocaleDirection } from "../../../../hooks/useLocaleDirection";
 
-const AccountStep = ({ values, onChange, onNext }) => {
+const AccountStep = ({ values, onChange, onNext, submitError = "" }) => {
   const { t } = useTranslation();
   const { isRTL } = useLocaleDirection();
   const [errors, setErrors] = useState({});
@@ -183,7 +183,7 @@ const AccountStep = ({ values, onChange, onNext }) => {
           .
         </p>
 
-        <AuthErrorMessage>{errors.submit}</AuthErrorMessage>
+        <AuthErrorMessage>{submitError || errors.submit}</AuthErrorMessage>
 
         <AuthButton onClick={handleContinue} disabled={isLoading} className={isRTL ? "flex-row-reverse" : ""}>
           {isLoading ? (

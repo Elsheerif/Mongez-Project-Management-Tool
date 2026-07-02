@@ -14,7 +14,7 @@ export class WebSocketChannel implements NotificationChannel {
     try {
       this.logger.log(`Emitting WebSocket Notification to User ${notification.userId}`);
       // Emit strictly to the user's personal room
-      this.realtimeService.emitToUser(notification.userId, 'notification:received', notification);
+      this.realtimeService.emitToUser(notification.userId, 'notification:new', notification);
       return true;
     } catch (error) {
       this.logger.error(`Failed to emit WebSocket for Notification ${notification.id}`, error);

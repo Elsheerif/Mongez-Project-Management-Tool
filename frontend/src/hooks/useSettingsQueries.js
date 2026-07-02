@@ -135,8 +135,12 @@ export function useDisconnectGoogleDriveMutation(spaceId) {
 }
 
 export function useGoogleDriveConnectAction() {
-  return useCallback(() => {
-    window.location.href = integrationsService.getGoogleDriveAuthUrl();
+  return useCallback(async () => {
+    const url = await integrationsService.fetchGoogleDriveAuthUrl();
+    if (!url) {
+      throw new Error("Google Drive authorization URL is unavailable.");
+    }
+    window.location.href = url;
   }, []);
 }
 

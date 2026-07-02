@@ -1,9 +1,20 @@
 import { extractTextFromPayload } from "../../utils/extractTextFromPayload";
+import { readStorageJson } from "../../utils/browserStorage";
 
 export const STORAGE_KEYS = {
   context: "mongez.ai.context",
   sessions: "mongez.ai.sessions",
+  historyOpen: "mongez.ai.historyOpen",
 };
+
+export function readHistorySidebarOpen(defaultOpen = true) {
+  if (typeof window !== "undefined" && window.matchMedia("(max-width: 768px)").matches) {
+    return false;
+  }
+
+  const stored = readStorageJson(STORAGE_KEYS.historyOpen, { open: defaultOpen });
+  return stored.open !== false;
+}
 
 export const MAX_COMPOSER_LENGTH = 4000;
 

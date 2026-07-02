@@ -106,6 +106,23 @@ export function getStatusBadgeClass(status) {
   return "bg-slate-50 dark:bg-slate-900/40 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800";
 }
 
+export function getTaskTypeIcon(type) {
+  switch (String(type || "Task")) {
+    case "Bug":
+      return "fa-solid fa-bug text-rose-500";
+    case "Feature":
+      return "fa-solid fa-star text-amber-500";
+    case "Milestone":
+      return "fa-solid fa-flag-checkered text-purple-500";
+    case "Research":
+      return "fa-solid fa-book text-sky-500";
+    case "Experiment":
+      return "fa-solid fa-flask text-indigo-500";
+    default:
+      return "fa-solid fa-list-check text-slate-500";
+  }
+}
+
 export function getPriorityClass(priority) {
   const normalizedPriority = String(priority || "").toUpperCase();
 
@@ -115,4 +132,55 @@ export function getPriorityClass(priority) {
   if (normalizedPriority === "LOW") return "text-slate-500 font-medium";
 
   return "text-slate-400";
+}
+
+/**
+ * Groups timeline events by date for GitHub-style timeline display
+ * @param {Array} events - Array of timeline events with createdAt property
+ * @param {string} locale - Locale for date formatting
+ * @returns {Array} Array of grouped events with date headers
+ */
+export function groupTimelineEventsByDate(events, locale = "en-US") {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+
+  const groups = [];
+  const grouped = new Map();
+
+  events.forEach((event) => {
+    const eventDate = new Date(event.createdAt);
+    const dateKey = new Date(eventDate.getFullYear(), eventDate.getMonth(), eventDate.getDate()).getTime();
+
+    if (!grouped.has(dateKey)) {
+      let dateLabel;
+      const daysDiff = Math.floor((today.getTime() - dateKey) / (1000 * 60 * 60 * 24));
+
+      if (daysDiff === 0) {
+        dateLabel = "Today";
+      } else if (daysDiff === 1) {
+        dateLabel = "Yesterday";
+      } else if (daysDiff < 7) {
+        dateLabel = eventDate.toLocaleDateString(locale, { weekday: "long" });
+      } else {
+        dateLabel = eventDate.toLocaleDateString(locale, { month: "short", day: "numeric", year: eventDate.getFullYear() !== now.getFullYear() ? "numeric" : undefined });
+      }
+
+      grouped.set(dateKey, {
+        dateKey,
+        dateLabel,
+        timeString: eventDate.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hour12: false }),
+        events: []
+      });
+    }
+
+    grouped.get(dateKey).events.push({
+      ...event,
+      timeString: eventDate.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hour12: false })
+    });
+  });
+
+  // Convert to array and sort by date descending (newest first)
+  return Array.from(grouped.values()).sort((a, b) => b.dateKey - a.dateKey);
 }

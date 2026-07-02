@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { handleOAuthCallback } from '../../services/oauth.service';
 import { FaSpinner, FaCheckCircle, FaExclamationTriangle } from 'react-icons/fa';
 import { useLocaleDirection } from '../../hooks/useLocaleDirection';
+import { resolveAuthError } from '../../utils/authErrorMessage';
 
 const OAuthCallbackPage = () => {
   const navigate = useNavigate();
@@ -17,17 +18,22 @@ const OAuthCallbackPage = () => {
 
     if (result.success) {
       setStatus('success');
-      setMessage(result.message);
+      setMessage(t('oauthPage.successTitle'));
 
-      // Redirect to dashboard after a short delay
       setTimeout(() => {
         navigate('/dashboard', { replace: true });
       }, 1500);
     } else {
       setStatus('error');
-      setMessage(result.error || result.message);
+      setMessage(
+        resolveAuthError(
+          { message: result.rawError },
+          t,
+          'oauth',
+        ),
+      );
     }
-  }, [navigate]);
+  }, [navigate, t]);
 
   if (status === 'loading') {
     return (

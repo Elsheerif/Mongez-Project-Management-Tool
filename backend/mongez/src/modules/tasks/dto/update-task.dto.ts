@@ -1,4 +1,4 @@
-import { IsString, IsEnum, IsOptional, Length, IsDateString, IsInt, Min, IsArray } from 'class-validator';
+import { IsString, IsEnum, IsOptional, Length, IsDateString, IsInt, Min, IsArray, ValidateIf } from 'class-validator';
 import { TaskStatus, Priority } from '@prisma/client';
 
 export class UpdateTaskDto {
@@ -12,4 +12,8 @@ export class UpdateTaskDto {
   @IsOptional() @IsInt() @Min(0) estimatedHours?: number;
   @IsOptional() @IsArray() @IsString({ each: true }) tags?: string[];
   @IsOptional() @IsArray() @IsString({ each: true }) assigneeIds?: string[];
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  parentId?: string | null;
 }

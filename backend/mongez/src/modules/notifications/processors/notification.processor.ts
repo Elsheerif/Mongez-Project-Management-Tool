@@ -211,7 +211,8 @@ export class NotificationProcessor extends WorkerHost {
     if (eventType) {
       eventType = eventType.toUpperCase().replace(/\./g, '_');
       if (eventType === 'TASK_CREATED') {
-        eventType = 'TASK_ASSIGNED';
+        this.logger.log(`Skipping notification for TASK_CREATED event since individual assignment events are generated.`);
+        return;
       }
     }
 
@@ -229,10 +230,16 @@ export class NotificationProcessor extends WorkerHost {
       priority,
     );
 
-    // Apply presence suppression: if online and not CRITICAL, suppress WhatsApp/Telegram
+    // Apply presence suppression only when explicitly enabled. By default we
+    // deliver WhatsApp/Telegram regardless of in-app presence so notifications
+    // are testable and reliable; set NOTIFY_SUPPRESS_WHEN_ONLINE=true to restore
+    // the "suppress mobile messaging while active in-app" behavior.
+    const suppressWhenOnline = process.env.NOTIFY_SUPPRESS_WHEN_ONLINE === 'true';
     const targetChannels = enabledChannels.filter((ch) => {
       if (ch === 'whatsapp' || ch === 'telegram') {
-        // Suppress mobile messaging when user is active in-app — UNLESS critical
+        if (!suppressWhenOnline) {
+          return true;
+        }
         return !isOnline || priority === 'CRITICAL';
       }
       return true;

@@ -8,6 +8,7 @@ export interface UserReadModel {
   name: string;
   status: string;
   isVerified: boolean;
+  twoFactorEnabled: boolean;
   failedAttempts: number;
   isLocked: boolean;
   provider: string | null;
@@ -38,6 +39,7 @@ export class UserRepository {
         name: true,
         status: true,
         isVerified: true,
+        twoFactorEnabled: true,
         failedAttempts: true,
         lockedUntil: true,
         provider: true,
@@ -66,6 +68,7 @@ export class UserRepository {
         name: true,
         status: true,
         isVerified: true,
+        twoFactorEnabled: true,
         failedAttempts: true,
         lockedUntil: true,
         provider: true,
@@ -95,6 +98,7 @@ export class UserRepository {
         passwordHash: true,
         status: true,
         isVerified: true,
+        twoFactorEnabled: true,
         failedAttempts: true,
         lockedUntil: true,
         provider: true,

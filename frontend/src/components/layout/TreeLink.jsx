@@ -2,9 +2,11 @@ import { NavLink } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useLocaleDirection } from "../../hooks/useLocaleDirection";
 
-const TreeLink = ({ label, active, badge, hasAI, dotColor, to = "/spaces", onClick }) => {
+const TreeLink = ({ label, active, badge, hasAI, dotColor, icon, iconColor, to = "/spaces", onClick }) => {
   const { t } = useTranslation();
   const { isRTL } = useLocaleDirection();
+  const resolvedIcon = icon || (dotColor ? "fa-table-columns" : null);
+  const resolvedColor = iconColor || dotColor;
 
   return (
     <NavLink
@@ -18,8 +20,12 @@ const TreeLink = ({ label, active, badge, hasAI, dotColor, to = "/spaces", onCli
         }
         ${isActive ? "bg-sky-50 font-semibold text-sky-700 dark:bg-sky-900/20 dark:text-sky-300" : ""}`}
     >
-      {dotColor ? (
-        <i className={`fa-solid fa-circle ${isRTL ? "ml-2" : "mr-2"}`} style={{ fontSize: 5, color: dotColor }} />
+      {resolvedIcon ? (
+        <i
+          className={`fa-solid ${resolvedIcon} w-4 shrink-0 text-center text-[11px] ${isRTL ? "ml-2" : "mr-2"}`}
+          style={resolvedColor ? { color: resolvedColor } : undefined}
+          aria-hidden="true"
+        />
       ) : (
         <i className={`fa-regular fa-folder text-[11px] text-slate-400 ${isRTL ? "ml-2" : "mr-2"}`} />
       )}

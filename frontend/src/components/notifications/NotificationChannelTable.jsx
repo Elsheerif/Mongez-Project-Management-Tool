@@ -10,37 +10,37 @@ const NotificationChannelsTable = ({
     const { isRTL } = useLocaleDirection();
     return (
         <div className="overflow-x-auto" dir={isRTL ? "rtl" : "ltr"}>
-            <table className="min-w-full divide-y divide-slate-100 dark:divide-slate-800">
-                <thead className="bg-slate-50 dark:bg-slate-950/40">
+            <table className="channel-matrix min-w-[760px] w-full divide-y divide-slate-100 dark:divide-slate-800">
+                <thead className="bg-slate-50/90 dark:bg-slate-950/50">
                     <tr>
-                        <th className={`px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 ${isRTL ? "text-right" : "text-left"}`}>
+                        <th className={`sticky ${isRTL ? "right-0 text-right" : "left-0 text-left"} z-10 bg-slate-50/95 px-4 py-3 text-xs font-black uppercase tracking-[0.16em] text-slate-500 dark:bg-slate-950/95 dark:text-slate-400`}>
                             {t("notificationsPage.event")}
                         </th>
 
-                        <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <th className="px-4 py-3 text-xs font-black uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
                             <div className="flex flex-col items-center gap-1">
-                                <i className="fa-solid fa-bell text-purple-500"></i>
+                                <i className="fa-solid fa-bell text-purple-500" aria-hidden="true"></i>
                                 <span>{t("notificationsPage.inApp")}</span>
                             </div>
                         </th>
 
-                        <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <th className="px-4 py-3 text-xs font-black uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
                             <div className="flex flex-col items-center gap-1">
-                                <i className="fa-solid fa-envelope text-sky-500"></i>
+                                <i className="fa-solid fa-envelope text-sky-500" aria-hidden="true"></i>
                                 <span>{t("notificationsPage.email")}</span>
                             </div>
                         </th>
 
-                        <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <th className="px-4 py-3 text-xs font-black uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
                             <div className="flex flex-col items-center gap-1">
-                                <i className="fa-brands fa-whatsapp text-green-500"></i>
+                                <i className="fa-brands fa-whatsapp text-green-500" aria-hidden="true"></i>
                                 <span>{t("notificationsPage.whatsapp")}</span>
                             </div>
                         </th>
 
-                        <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <th className="px-4 py-3 text-xs font-black uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
                             <div className="flex flex-col items-center gap-1">
-                                <i className="fa-brands fa-telegram text-sky-500"></i>
+                                <i className="fa-brands fa-telegram text-sky-500" aria-hidden="true"></i>
                                 <span>{t("notificationsPage.telegram")}</span>
                             </div>
                         </th>

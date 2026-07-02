@@ -5,8 +5,8 @@ import { useAppContext } from "../AppContext";
 import { PanelSkeleton, Skeleton } from "../../components/loading/Skeleton";
 import { useBillingQuery } from "../../hooks/useDashboardQueries";
 import { useLocaleDirection } from "../../hooks/useLocaleDirection";
-import SettingsSidebar from "./sections/SettingsSidebar";
 import { buildSettingsPath } from "./settingsPath";
+import { checkoutPlan } from "../../services/api/billingService";
 
 const PLAN_PREVIEWS = [
   {
@@ -36,6 +36,8 @@ function BillingContent({ setPath: propSetPath }) {
   const { t, i18n } = useTranslation();
   const { isRTL } = useLocaleDirection();
   const [actionError, setActionError] = useState("");
+  const [actionSuccess, setActionSuccess] = useState("");
+  const [checkoutTier, setCheckoutTier] = useState("");
   const locale = i18n.language?.startsWith("ar") ? "ar-EG" : "en-US";
 
   const spaceId = activeSpace?.id || spaces[0]?.id;
@@ -80,6 +82,29 @@ function BillingContent({ setPath: propSetPath }) {
     return t(`billing.planNames.${rawPlanName}`, {
       defaultValue: rawPlanName || t("billing.unknownPlan"),
     });
+  };
+
+  const handleCheckout = async (tier) => {
+    if (!spaceId || tier === billingInfo?.currentPlan?.id) {
+      return;
+    }
+
+    setCheckoutTier(tier);
+    setActionError("");
+    setActionSuccess("");
+    try {
+      const result = await checkoutPlan({ spaceId, tier });
+      if (result?.checkoutUrl) {
+        window.location.assign(result.checkoutUrl);
+        return;
+      }
+      setActionSuccess(result?.message || t("billing.checkoutSuccess", { defaultValue: "Plan updated successfully." }));
+      await billingQuery.refetch();
+    } catch (error) {
+      setActionError(error.response?.data?.message || error.message || t("billing.checkoutFailed", { defaultValue: "Could not start checkout." }));
+    } finally {
+      setCheckoutTier("");
+    }
   };
 
   if (loading) {
@@ -144,6 +169,12 @@ function BillingContent({ setPath: propSetPath }) {
         </div>
       )}
 
+      {actionSuccess && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300 motion-safe:animate-[slideUp_0.28s_ease_both]">
+          {actionSuccess}
+        </div>
+      )}
+
       <section className="grid gap-4 md:grid-cols-3">
         {PLAN_PREVIEWS.map((plan, index) => (
           <div
@@ -168,6 +199,20 @@ function BillingContent({ setPath: propSetPath }) {
                 </li>
               ))}
             </ul>
+            <button
+              type="button"
+              onClick={() => handleCheckout(plan.tier)}
+              disabled={!spaceId || plan.tier === "FREE" || checkoutTier === plan.tier || billingInfo?.currentPlan?.id === plan.tier}
+              className="mt-5 w-full rounded-2xl bg-sky-500 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-sky-400 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500 dark:disabled:bg-slate-700"
+            >
+              {billingInfo?.currentPlan?.id === plan.tier
+                ? t("billing.currentPlan", { defaultValue: "Current plan" })
+                : checkoutTier === plan.tier
+                  ? t("billing.checkoutStarting", { defaultValue: "Starting checkout..." })
+                  : plan.tier === "FREE"
+                    ? t("billing.freeIncluded", { defaultValue: "Included" })
+                    : t("billing.upgradeTo", { defaultValue: `Upgrade to ${plan.tier}`, tier: plan.tier })}
+            </button>
           </div>
         ))}
       </section>
@@ -181,7 +226,7 @@ function BillingContent({ setPath: propSetPath }) {
       {billingInfo && (
         <div className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
           <section className="rounded-[24px] border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-6 shadow-sm transition duration-300 hover:-translate-y-0.5 hover:shadow-md">
-            <div className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-505">{t("billing.currentPlan")}</div>
+            <div className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">{t("billing.currentPlan")}</div>
             <h2 className="mt-2 text-2xl font-black text-slate-900 dark:text-slate-50">
               {billingInfo.hasPlanData ? formatPlanName(billingInfo.currentPlan) : t("billing.planUnavailable")}
             </h2>
@@ -197,7 +242,7 @@ function BillingContent({ setPath: propSetPath }) {
                 {(billingInfo.currentPlan?.features || []).map((feature) => (
                   <span
                     key={feature}
-                    className="rounded-full bg-sky-50 dark:bg-sky-955/40 px-3 py-1 text-xs font-semibold text-sky-700 dark:text-sky-400"
+                    className="rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700 dark:bg-sky-950/40 dark:text-sky-400"
                   >
                     {t(`billing.featureLabels.${feature}`, { defaultValue: feature })}
                   </span>
@@ -212,14 +257,14 @@ function BillingContent({ setPath: propSetPath }) {
           </section>
 
           <section className="rounded-[24px] border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-6 shadow-sm transition duration-300 hover:-translate-y-0.5 hover:shadow-md">
-            <div className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-505">{t("billing.usage")}</div>
+            <div className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">{t("billing.usage")}</div>
             {billingInfo.usageStats?.periodDays && (
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t("billing.periodDays", { count: billingInfo.usageStats.periodDays })}</p>
             )}
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {Object.entries(billingInfo.usageStats?.usage || {}).map(([key, value]) => (
                 <div key={key} className="rounded-2xl bg-slate-50 dark:bg-slate-800/40 p-4 border border-slate-100 dark:border-slate-800/60">
-                  <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-505">{formatLabel("usageLabels", key)}</div>
+                  <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">{formatLabel("usageLabels", key)}</div>
                   <div className="mt-2 text-lg font-bold text-slate-900 dark:text-slate-100">{formatValue(value)}</div>
                 </div>
               ))}
@@ -235,25 +280,25 @@ function BillingContent({ setPath: propSetPath }) {
 
       {billingInfo && (
         <section className="rounded-[24px] border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-6 shadow-sm">
-          <div className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-550">{t("billing.planLimits")}</div>
+          <div className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">{t("billing.planLimits")}</div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {Object.entries(billingInfo.currentPlan?.limits || {})
-              .filter(([key]) => key !== "features" && key !== "quotas")
+              .filter(([key]) => key !== "features" && key !== "quotas" && key !== "maxSpaces")
               .map(([key, value]) => (
                 <div key={key} className="rounded-2xl bg-slate-50 dark:bg-slate-800/40 p-4 border border-slate-100 dark:border-slate-800/60">
-                  <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-505">{formatLabel("limitLabels", key)}</div>
+                  <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">{formatLabel("limitLabels", key)}</div>
                   <div className="mt-2 text-lg font-bold text-slate-900 dark:text-slate-100">{formatValue(value)}</div>
                 </div>
               ))}
             {Object.entries(billingInfo.currentPlan?.limits?.quotas || {}).map(([key, value]) => (
               <div key={key} className="rounded-2xl bg-slate-50 dark:bg-slate-800/40 p-4 border border-slate-100 dark:border-slate-800/60">
-                <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-505">
+                <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
                   {t("billing.limitSuffix", { label: formatLabel("limitLabels", key) })}
                 </div>
                 <div className="mt-2 text-lg font-bold text-slate-900 dark:text-slate-100">{formatValue(value)}</div>
               </div>
             ))}
-            {!Object.keys(billingInfo.currentPlan?.limits || {}).filter((key) => key !== "features" && key !== "quotas").length &&
+            {!Object.keys(billingInfo.currentPlan?.limits || {}).filter((key) => key !== "features" && key !== "quotas" && key !== "maxSpaces").length &&
               !Object.keys(billingInfo.currentPlan?.limits?.quotas || {}).length && (
                 <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-5 text-sm text-slate-500 sm:col-span-2 lg:col-span-4 dark:border-slate-800 dark:bg-slate-900/20 dark:text-slate-400">
                   {t("billing.noLimits")}
@@ -265,11 +310,11 @@ function BillingContent({ setPath: propSetPath }) {
 
       {billingInfo && (
         <section className="rounded-[24px] border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-6 shadow-sm">
-          <div className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-550">{t("billing.aiUsage")}</div>
+          <div className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">{t("billing.aiUsage")}</div>
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
             {Object.entries(billingInfo.aiUsage || {}).map(([key, value]) => (
               <div key={key} className="rounded-2xl bg-slate-50 dark:bg-slate-800/40 p-4 border border-slate-100 dark:border-slate-800/60">
-                <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-555">{formatLabel("aiUsageLabels", key)}</div>
+                <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">{formatLabel("aiUsageLabels", key)}</div>
                 <div className="mt-2 text-lg font-bold text-slate-900 dark:text-slate-100">{formatValue(value)}</div>
               </div>
             ))}
@@ -282,6 +327,30 @@ function BillingContent({ setPath: propSetPath }) {
         </section>
       )}
 
+      {billingInfo?.transactions?.length ? (
+        <section className="rounded-[24px] border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 p-6 shadow-sm">
+          <div className="text-xs font-bold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
+            {t("billing.transactions", { defaultValue: "Payment history" })}
+          </div>
+          <div className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
+            {billingInfo.transactions.slice(0, 5).map((transaction) => (
+              <div key={transaction.id} className="flex flex-col gap-2 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <div className="font-bold text-slate-800 dark:text-slate-100">{transaction.tier}</div>
+                  <div className="text-xs text-slate-400">{transaction.provider} / {transaction.mode}</div>
+                </div>
+                <div className={isRTL ? "text-left" : "text-right"}>
+                  <div className="font-bold text-slate-700 dark:text-slate-200">
+                    {new Intl.NumberFormat(locale, { style: "currency", currency: transaction.currency || "EGP" }).format((transaction.amountCents || 0) / 100)}
+                  </div>
+                  <div className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">{transaction.status}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       {user && (
         <p className={`text-xs text-slate-400 dark:text-slate-500 ${isRTL ? "text-right" : "text-left"}`}>
           {t("billing.loggedInAs", { value: user.email || user.name })}
@@ -292,15 +361,9 @@ function BillingContent({ setPath: propSetPath }) {
 }
 
 export default function SettingsBillingPage({ setPath }) {
-  const { dir } = useLocaleDirection();
-  const { t } = useTranslation();
-
   return (
-    <div className="settings-layout" dir={dir}>
-      <SettingsSidebar activeId="billing" />
-      <main className="settings-content-area" style={{ padding: 0 }} aria-label={t("billing.aria")}>
-        <BillingContent setPath={setPath} />
-      </main>
+    <div className="animate-fadeIn">
+      <BillingContent setPath={setPath} />
     </div>
   );
 }

@@ -4,14 +4,16 @@ import AISidebar from "../../components/ai/AISidebar";
 import AINudge from "../../components/ai/AINudge";
 import FAB from "../../components/ui/FAB";
 import PostOnboardingWalkthrough from "../../components/onboarding/PostOnboardingWalkthrough";
-import { Outlet, useOutletContext } from "react-router";
+import { Outlet, useOutletContext, useLocation } from "react-router";
 import { useAppContext } from "../AppContext";
 import { completePostOnboardingWalkthrough, shouldShowPostOnboardingWalkthrough } from "../../lib/onboardingStorage";
 import { useEffect } from "react";
 import { useLocaleDirection } from "../../hooks/useLocaleDirection";
+import ErrorBoundary from "../../components/ErrorBoundary";
 
 const Home = ({ path, setPath }) => {
   const { dir } = useLocaleDirection();
+  const location = useLocation();
   const [aiOpen, setAiOpen] = useState(false);
   const [walkthroughOpen, setWalkthroughOpen] = useState(false);
   const { activeBoard } = useAppContext();
@@ -40,7 +42,9 @@ const Home = ({ path, setPath }) => {
             isSidebarOpen={isSidebarOpen}
             path={path}
           />
-          <Outlet context={{ setPath, activeBoard }} />
+          <ErrorBoundary key={location.pathname.split("/")[1] || "root"}>
+            <Outlet context={{ setPath, activeBoard }} />
+          </ErrorBoundary>
         </main>
 
       {/* Portals / overlays */}

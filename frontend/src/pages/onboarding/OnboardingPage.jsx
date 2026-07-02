@@ -11,6 +11,7 @@ import {
   persistPendingOnboardingDraft,
   readPendingOnboardingDraft,
 } from "../../lib/onboardingStorage";
+import { resolveAuthError } from "../../utils/authErrorMessage";
 
 export default function OnboardingPage() {
   const { t } = useTranslation();
@@ -160,7 +161,7 @@ export default function OnboardingPage() {
       markPostOnboardingWalkthroughPending();
       navigate("/dashboard", { replace: true });
     } catch (requestError) {
-      setError(requestError.message || t("onboarding.errors.failed"));
+      setError(resolveAuthError(requestError, t, "onboarding"));
     }
   };
 

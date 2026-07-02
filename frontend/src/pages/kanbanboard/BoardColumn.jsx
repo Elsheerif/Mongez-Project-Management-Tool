@@ -4,9 +4,10 @@ import TaskCard from './TaskCard';
 import { useSortable, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import CreateTaskModal from './CreateTaskModal';
-import { useAppContext } from '../AppContext'; // 1. Import your actual context hook
+import { useAppContext } from '../AppContext';
 import { useCreateTask } from '../../hooks/api/useTasks';
 import useLocaleDirection from '../../hooks/useLocaleDirection';
+import { useBoard } from '../../hooks/api/useBoards';
 
 const BoardColumn = ({ column, tasks = [] }) => {
   const { t } = useTranslation();
@@ -14,23 +15,25 @@ const BoardColumn = ({ column, tasks = [] }) => {
   const { id, name, color, boardId } = column;
   const [showCreateTaskModal, setShowCreateTaskModal] = React.useState(false);
   
-  const { activeSpace, activeBoard } = useAppContext();
+  const { activeSpace } = useAppContext();
+  // Derive board directly from the column's boardId — not from stale context
+  const { data: boardData } = useBoard(boardId);
 
   const createTask = useCreateTask();
 
-  // useEffect(() => {console.log("BoardColumn tasks:", tasks)}, [tasks]);
-  // dnd-kit setup
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id });
   const style = { transition, transform: CSS.Transform.toString(transform) };
 
   const handleTaskSubmit = async (taskData) => {
-    // This will send to your useMutation hook
-    console.log("Submitting Task Data:", taskData);
-    createTask.mutate({board: activeBoard,
-        taskData: {
-          ...taskData,
-          columnId: column.id
-        }});
+    // Use the freshly-fetched board object so createBoardTask always has a valid id
+    const board = boardData || { id: boardId };
+    createTask.mutate({
+      board,
+      taskData: {
+        ...taskData,
+        columnId: column.id,
+      },
+    });
     setShowCreateTaskModal(false);
   };
 

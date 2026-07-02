@@ -1,9 +1,10 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 
 @Injectable()
-export class PrismaService implements OnModuleInit {
+export class PrismaService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(PrismaService.name);
   private prisma: PrismaClient;
 
   constructor() {
@@ -14,9 +15,12 @@ export class PrismaService implements OnModuleInit {
   async onModuleInit() {
     try {
       await this.prisma.$connect();
-      console.log('Database connected successfully');
+      this.logger.log('Database connected successfully');
     } catch (error: any) {
-      console.error('Database connection error:', error?.message);
+      // Fail fast: a process that cannot reach its database must not boot into a
+      // half-broken state where it passes some health checks and serves 500s.
+      this.logger.error(`Database connection failed: ${error?.message}`);
+      throw error;
     }
   }
 
@@ -29,6 +33,7 @@ export class PrismaService implements OnModuleInit {
   get userSession() { return this.prisma.userSession; }
   get passwordReset() { return this.prisma.passwordReset; }
   get emailVerification() { return this.prisma.emailVerification; }
+  get twoFactorCode() { return this.prisma.twoFactorCode; }
   get role() { return this.prisma.role; }
   get permission() { return this.prisma.permission; }
   get rolePermission() { return this.prisma.rolePermission; }
@@ -43,6 +48,8 @@ export class PrismaService implements OnModuleInit {
   get spaceCounter() { return this.prisma.spaceCounter; }
   get subscriptionPlan() { return this.prisma.subscriptionPlan; }
   get subscription() { return this.prisma.subscription; }
+  get paymentTransaction() { return this.prisma.paymentTransaction; }
+  get invoice() { return this.prisma.invoice; }
 
   // ─── Boards ────────────────────────────────────────────────
   get board() { return this.prisma.board; }
@@ -76,6 +83,7 @@ export class PrismaService implements OnModuleInit {
   get aiEvalResult() { return this.prisma.aIEvalResult; }
   get aiConversationTurn() { return this.prisma.aIConversationTurn; }
   get aiMemoryProfile() { return this.prisma.aIMemoryProfile; }
+  get aiChatSession() { return this.prisma.aIChatSession; }
 
   // ─── Notifications & Audit ─────────────────────────────────
   get notification() { return this.prisma.notification; }

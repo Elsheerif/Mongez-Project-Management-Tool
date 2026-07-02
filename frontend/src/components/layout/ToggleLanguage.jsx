@@ -13,7 +13,7 @@ const ToggleLanguage = ({ setLanguage, language }) => {
     const nextLanguage = currentLanguage === "en" ? "ar" : "en";
     const root = document.documentElement;
 
-    const applyLanguageChange = () => {
+    const applyLanguageChange = async () => {
       root.dir = nextLanguage === "ar" ? "rtl" : "ltr";
       root.lang = nextLanguage;
       window.localStorage.setItem("mongez.language", nextLanguage);
@@ -22,7 +22,7 @@ const ToggleLanguage = ({ setLanguage, language }) => {
         flushSync(() => setLanguage(nextLanguage));
       }
 
-      void i18n.changeLanguage(nextLanguage);
+      await i18n.changeLanguage(nextLanguage);
     };
 
     runLanguageTransition(nextLanguage, applyLanguageChange);

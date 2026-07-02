@@ -28,8 +28,7 @@ const SessionsCard = () => {
                         type="button"
                         onClick={removeAllOtherSessions}
                         disabled={actionLoading || sessions.filter((s) => !s.isCurrent).length === 0}
-                        className="btn btn-outline"
-                        style={{ fontSize: 11, padding: "4px 10px", color: "var(--danger)", borderColor: "rgba(239, 68, 68, 0.3)" }}
+                        className="btn btn-outline border-red-200 text-red-600 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:border-red-500/30 dark:text-red-300 dark:hover:bg-red-500/10"
                     >
                         {actionLoading ? t("securityPage.sessions.signingOutOthers") : t("securityPage.sessions.signOutOthers")}
                     </button>

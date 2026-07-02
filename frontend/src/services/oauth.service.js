@@ -8,27 +8,24 @@ export const handleOAuthCallback = () => {
   const error = params.get('error');
 
   if (auth === 'success') {
-    // OAuth was successful
     return {
       success: true,
-      message: 'Successfully logged in with OAuth',
+      messageKey: 'oauthPage.successTitle',
     };
   }
 
   if (auth === 'error' && error) {
-    // OAuth failed
+    const decodedError = decodeURIComponent(error);
     return {
       success: false,
-      error: decodeURIComponent(error),
-      message: 'OAuth authentication failed',
+      errorKey: 'authErrors.oauthFailed',
+      rawError: decodedError,
     };
   }
 
-  // No auth state in URL
   return {
     success: false,
-    error: 'No authentication state found',
-    message: 'OAuth callback state not found',
+    errorKey: 'authErrors.oauthFailed',
   };
 };
 

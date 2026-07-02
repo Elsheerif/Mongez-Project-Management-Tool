@@ -1,13 +1,13 @@
 import apiClient from "./apiClient";
-import { setTokens, clearTokens } from "./tokenService";
+import { setTokens, clearTokens, getRefreshToken } from "./tokenService";
 
 /**
  * Log in user and store tokens
  */
 export const login = async (data) => {
   const response = await apiClient.post("/auth/login", data);
-  const { accessToken } = response.data;
-  setTokens({ accessToken });
+  const { accessToken, refreshToken } = response.data;
+  setTokens({ accessToken, refreshToken });
   return response.data;
 };
 
@@ -16,8 +16,8 @@ export const login = async (data) => {
  */
 export const register = async (data) => {
   const response = await apiClient.post("/auth/register", data);
-  const { accessToken } = response.data;
-  setTokens({ accessToken });
+  const { accessToken, refreshToken } = response.data;
+  setTokens({ accessToken, refreshToken });
   return response.data;
 };
 
@@ -26,7 +26,10 @@ export const register = async (data) => {
  */
 export const logout = async () => {
   try {
-    await apiClient.post("/auth/logout");
+    // Tokens are stored in localStorage (not cookies), so the refresh token must
+    // be sent in the body or the backend rejects logout with 400.
+    const refreshToken = getRefreshToken();
+    await apiClient.post("/auth/logout", refreshToken ? { refreshToken } : {});
   } finally {
     clearTokens();
   }

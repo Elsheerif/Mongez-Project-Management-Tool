@@ -1,10 +1,9 @@
 const variantClasses = {
-  primary:
-    "bg-primary hover:bg-primary-dark hover:-translate-y-px hover:shadow-[0_4px_12px_rgba(0,168,232,0.3)] text-white border-transparent disabled:hover:bg-primary disabled:hover:translate-y-0 disabled:hover:shadow-none disabled:hover:opacity-60 disabled:opacity-60",
+  primary: "auth-primary-button border-transparent disabled:hover:translate-y-0 disabled:hover:shadow-none",
   outline:
-    "bg-transparent hover:bg-[#fafbfc] text-text-secondary border-border hover:border-text-tertiary disabled:hover:bg-transparent disabled:hover:border-border disabled:opacity-60 disabled:opacity-60",
+    "bg-transparent hover:bg-[#fafbfc] text-text-secondary border-border hover:border-text-tertiary disabled:hover:bg-transparent disabled:hover:border-border disabled:opacity-60",
   ghost:
-    "bg-transparent text-text-tertiary border-transparent hover:text-text-secondary disabled:hover:text-text-tertiary disabled:opacity-60 disabled:opacity-60",
+    "bg-transparent text-text-tertiary border-transparent hover:text-text-secondary disabled:hover:text-text-tertiary disabled:opacity-60",
 };
 
 const AuthButton = ({
@@ -18,7 +17,9 @@ const AuthButton = ({
   ...props
 }) => {
   const classes = [
-    "w-full flex items-center justify-center gap-2 px-3 py-3 border-[1.5px] rounded-lg text-[14px] font-semibold transition-all duration-200 disabled:cursor-not-allowed",
+    variant === "primary"
+      ? "auth-primary-button w-full"
+      : "w-full flex items-center justify-center gap-2 px-3 py-3 border-[1.5px] rounded-lg text-[14px] font-semibold transition-all duration-200 disabled:cursor-not-allowed",
     variantClasses[variant],
     className,
   ]

@@ -11,6 +11,18 @@ interface ChannelPrefs {
   telegram?: boolean;
 }
 
+interface QuietHoursConfig {
+  enabled?: boolean;
+  // Settings-API field names
+  startTime?: string;
+  endTime?: string;
+  weekendNotifications?: boolean;
+  // Legacy field names (back-compat)
+  start?: string;
+  end?: string;
+  timezone?: string;
+}
+
 /**
  * NotificationPreferenceService — Per-user, per-event notification routing.
  *
@@ -139,8 +151,8 @@ export class NotificationPreferenceService {
     if (!enabled) return false;
 
     // Check quiet hours (skip for critical events and in-app channel)
-    if (pref?.quietHours && channel !== 'inApp' && !this.CRITICAL_EVENTS.has(eventType) && priority !== 'CRITICAL') {
-      if (this.inQuietHours(pref.quietHours as { start: string; end: string; timezone?: string })) {
+    if (channel !== 'inApp' && !this.CRITICAL_EVENTS.has(eventType) && priority !== 'CRITICAL') {
+      if (this.isSuppressedByQuietHours(pref?.quietHours as QuietHoursConfig | null)) {
         return false;
       }
     }
@@ -149,44 +161,95 @@ export class NotificationPreferenceService {
   }
 
   /**
-   * Check if current time is within quiet hours.
-   *
-   * @param quietHours { start: "22:00", end: "07:00", timezone?: "Africa/Cairo" }
-   * @returns true if currently in quiet window
+   * Decide whether the current moment is suppressed by the user's quiet-hours
+   * configuration. Tolerant of both the settings-API field names
+   * (`startTime`/`endTime`/`enabled`/`weekendNotifications`) and any legacy
+   * `start`/`end` shape. Returns false (not suppressed) on missing/malformed data
+   * so a bad record can never throw and fail the notification job.
    */
-  private inQuietHours(quietHours: {
-    start: string;
-    end: string;
-    timezone?: string;
-  }): boolean {
-    const now = new Date();
+  private isSuppressedByQuietHours(quietHours: QuietHoursConfig | null | undefined): boolean {
+    if (!quietHours || typeof quietHours !== 'object') {
+      return false;
+    }
+
+    // Master switch — nothing is suppressed unless quiet hours are enabled.
+    if (quietHours.enabled === false) {
+      return false;
+    }
+
     const timezone = quietHours.timezone || 'UTC';
+    const now = new Date();
 
-    // Get current time in the user's timezone
-    const formatter = new Intl.DateTimeFormat('en-US', {
-      timeZone: timezone,
-      hour: 'numeric',
-      minute: 'numeric',
-      hour12: false,
-    });
+    // Weekend suppression: if weekend notifications are disabled and today is a
+    // weekend (in the user's timezone), suppress the whole day.
+    if (quietHours.weekendNotifications === false && this.isWeekend(now, timezone)) {
+      return true;
+    }
 
-    const timeStr = formatter.format(now); // "HH:MM"
-    const [hour, minute] = timeStr.split(':').map(Number);
-    const currentMinutes = hour * 60 + minute;
+    const start = quietHours.startTime ?? quietHours.start;
+    const end = quietHours.endTime ?? quietHours.end;
 
-    const [startHour, startMin] = quietHours.start.split(':').map(Number);
-    const [endHour, endMin] = quietHours.end.split(':').map(Number);
-    const startMinutes = startHour * 60 + startMin;
-    const endMinutes = endHour * 60 + endMin;
+    // Without a valid time window we only apply weekend logic (handled above).
+    if (!this.isValidTime(start) || !this.isValidTime(end)) {
+      return false;
+    }
 
-    // Handle overnight quiet hours (e.g. 22:00 - 07:00)
+    // If quiet hours were never explicitly enabled AND no weekend rule matched,
+    // treat a stored window with enabled===undefined as active (back-compat).
+    const currentMinutes = this.minutesOfDay(now, timezone);
+    if (currentMinutes === null) {
+      return false;
+    }
+
+    const startMinutes = this.timeToMinutes(start as string);
+    const endMinutes = this.timeToMinutes(end as string);
+
     if (startMinutes > endMinutes) {
-      // Overnight window: current time is >= start OR <= end
+      // Overnight window (e.g. 22:00 - 07:00)
       return currentMinutes >= startMinutes || currentMinutes <= endMinutes;
     }
 
-    // Same-day window: current time is between start and end
     return currentMinutes >= startMinutes && currentMinutes <= endMinutes;
+  }
+
+  private isValidTime(value: unknown): value is string {
+    return typeof value === 'string' && /^\d{1,2}:\d{2}$/.test(value);
+  }
+
+  private timeToMinutes(value: string): number {
+    const [h, m] = value.split(':').map(Number);
+    return h * 60 + m;
+  }
+
+  private minutesOfDay(now: Date, timezone: string): number | null {
+    try {
+      const timeStr = new Intl.DateTimeFormat('en-US', {
+        timeZone: timezone,
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).format(now);
+      const [hour, minute] = timeStr.split(':').map(Number);
+      if (!Number.isFinite(hour) || !Number.isFinite(minute)) {
+        return null;
+      }
+      return hour * 60 + minute;
+    } catch {
+      return null;
+    }
+  }
+
+  private isWeekend(now: Date, timezone: string): boolean {
+    try {
+      const weekday = new Intl.DateTimeFormat('en-US', {
+        timeZone: timezone,
+        weekday: 'short',
+      }).format(now);
+      return weekday === 'Sat' || weekday === 'Sun';
+    } catch {
+      const day = now.getUTCDay();
+      return day === 0 || day === 6;
+    }
   }
 
   /**

@@ -9,6 +9,7 @@ import TemplateStep from "./steps/TemplateStep";
 import authService from "../../../services/api/authService";
 import AuthLogo from "../shared/AuthLogo";
 import { useTranslation } from "react-i18next";
+import { resolveRegisterError } from "../../../utils/authErrorMessage";
 import {
   clearOnboardingSession,
   clearPendingOnboardingDraft,
@@ -27,7 +28,7 @@ const initialValues = {
     name: "",
     industry: "",
     size: "11-50",
-    country: "Egypt",
+    country: "EG",
   },
   template: "software-dev",
   invites: [
@@ -35,6 +36,9 @@ const initialValues = {
     { email: "", role: "Member" },
   ],
 };
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const RegisterContainer = () => {
   const { t } = useTranslation();
   const [step, setStep] = useState(1);
@@ -42,6 +46,7 @@ const RegisterContainer = () => {
   const [values, setValues] = useState(initialValues);
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const [accountSubmitError, setAccountSubmitError] = useState("");
   const [direction, setDirection] = useState("forward");
 
   const updateSection = (section, field, value) => {
@@ -64,15 +69,47 @@ const RegisterContainer = () => {
     setStep(newStep);
   };
 
+  const validateInvites = (validInvites) => {
+    if (validInvites.length === 0) {
+      return t("registerUi.invite.validations.inviteRequired");
+    }
+
+    const normalizedEmails = validInvites.map((invite) => invite.email.trim().toLowerCase());
+    const duplicateEmail = normalizedEmails.find(
+      (email, index) => normalizedEmails.indexOf(email) !== index,
+    );
+
+    if (duplicateEmail) {
+      return t("registerUi.invite.validations.duplicateEmail", { email: duplicateEmail });
+    }
+
+    const invalidInvite = validInvites.find((invite) => !emailPattern.test(invite.email.trim()));
+    if (invalidInvite) {
+      return t("registerUi.invite.validations.invalidEmail", { email: invalidInvite.email.trim() });
+    }
+
+    return "";
+  };
+
   const handleSubmit = async ({ skipInvites = false } = {}) => {
     setLoading(true);
     setSubmitError("");
-    const validInvites = values.invites.filter((invite) => invite.email.trim());
+    setAccountSubmitError("");
 
-    if (!skipInvites && validInvites.length === 0) {
-      setSubmitError("Invite at least one team member or skip this step.");
-      setLoading(false);
-      return;
+    const validInvites = values.invites
+      .map((invite) => ({
+        ...invite,
+        email: invite.email.trim(),
+      }))
+      .filter((invite) => invite.email);
+
+    if (!skipInvites) {
+      const inviteError = validateInvites(validInvites);
+      if (inviteError) {
+        setSubmitError(inviteError);
+        setLoading(false);
+        return;
+      }
     }
 
     if (!skipInvites) {
@@ -100,8 +137,13 @@ const RegisterContainer = () => {
       markOnboardingSessionActive();
       window.location.href = "/onboarding";
     } catch (error) {
-      const errorMessage = error?.message || error?.toString?.() || t("registerUi.registrationFailed");
-      setSubmitError(errorMessage);
+      const resolved = resolveRegisterError(error, t);
+      if (resolved.redirectStep) {
+        setAccountSubmitError(resolved.message);
+        goToStep(resolved.redirectStep);
+        return;
+      }
+      setSubmitError(resolved.message);
     } finally {
       setLoading(false);
     }
@@ -121,7 +163,11 @@ const RegisterContainer = () => {
             <AccountStep
               values={values.account}
               onChange={(field, value) => updateSection("account", field, value)}
-              onNext={() => goToStep(2)}
+              onNext={() => {
+                setAccountSubmitError("");
+                goToStep(2);
+              }}
+              submitError={accountSubmitError}
             />
           )}
 

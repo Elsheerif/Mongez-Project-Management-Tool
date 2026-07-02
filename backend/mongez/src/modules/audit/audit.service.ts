@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { QUEUE_NAMES, JOB_NAMES } from '../../infrastructure/queue/queue.constants';
@@ -114,24 +114,138 @@ export class AuditService {
 
   /**
    * Query audit logs for a specific user (their own activity).
+   * Supports action/date-range/free-text filtering and paginated `{ logs, meta }`.
    */
-  async findByUser(userId: string, options: { action?: string; entityType?: string; page?: number; limit?: number }) {
-    const page = options.page ?? 1;
-    const limit = Math.min(options.limit ?? 50, 200);
+  async findByUser(
+    userId: string,
+    options: {
+      action?: string;
+      entityType?: string;
+      dateRange?: string;
+      search?: string;
+      page?: number;
+      limit?: number;
+    },
+  ) {
+    const page = Math.max(1, options.page ?? 1);
+    const limit = Math.min(Math.max(1, options.limit ?? 10), 200);
     const skip = (page - 1) * limit;
 
-    const logs = await this.prisma.auditLog.findMany({
-      where: {
-        userId,
-        ...(options.action ? { action: options.action } : {}),
-        ...(options.entityType ? { entityType: options.entityType } : {}),
+    const where = this.buildAuditWhere({ userId }, options);
+
+    const [total, logs] = await this.prisma.$transaction([
+      this.prisma.auditLog.count({ where }),
+      this.prisma.auditLog.findMany({
+        where,
+        include: { user: { select: { id: true, name: true, email: true, avatarUrl: true } } },
+        orderBy: { timestamp: 'desc' },
+        skip,
+        take: limit,
+      }),
+    ]);
+
+    const totalPages = total > 0 ? Math.ceil(total / limit) : 0;
+
+    return {
+      logs: this.redactPrivateIps(logs),
+      meta: {
+        total,
+        page,
+        pageSize: limit,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
       },
-      orderBy: { timestamp: 'desc' },
-      skip,
-      take: limit,
+    };
+  }
+
+  /**
+   * Fetch a single audit log entry the user is allowed to see (their own).
+   */
+  async findByIdForUser(id: string, userId: string) {
+    const log = await this.prisma.auditLog.findFirst({
+      where: { id, userId },
+      include: { user: { select: { id: true, name: true, email: true, avatarUrl: true } } },
     });
 
-    return this.redactPrivateIps(logs);
+    if (!log) {
+      throw new NotFoundException('Audit log entry not found');
+    }
+
+    return this.redactPrivateIps([log])[0];
+  }
+
+  /**
+   * Build a Prisma where-clause from the audit filter options.
+   * `action` is matched case-insensitively as a substring so UI stems like
+   * "create"/"update"/"delete"/"login" match stored actions such as
+   * "task.created", "space.updated", "LOGIN_SUCCESS", etc.
+   */
+  private buildAuditWhere(
+    base: { userId?: string; userIds?: string[] },
+    options: { action?: string; entityType?: string; dateRange?: string; search?: string },
+  ) {
+    const where: any = {};
+
+    if (base.userId) {
+      where.userId = base.userId;
+    }
+    if (base.userIds) {
+      where.userId = { in: base.userIds };
+    }
+
+    if (options.action && options.action !== 'all') {
+      where.action = { contains: options.action, mode: 'insensitive' };
+    }
+
+    if (options.entityType) {
+      where.entityType = options.entityType;
+    }
+
+    const since = this.resolveDateRangeStart(options.dateRange);
+    if (since) {
+      where.timestamp = { gte: since };
+    }
+
+    const search = options.search?.trim();
+    if (search) {
+      where.OR = [
+        { action: { contains: search, mode: 'insensitive' } },
+        { entityType: { contains: search, mode: 'insensitive' } },
+        { entityId: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+
+    return where;
+  }
+
+  /**
+   * Translate a UI date-range token ("24h", "7d", "30d", "90d") into a start date.
+   * Returns null for "all"/"custom"/unknown so no time filter is applied.
+   */
+  private resolveDateRangeStart(dateRange?: string): Date | null {
+    if (!dateRange || dateRange === 'all' || dateRange === 'custom') {
+      return null;
+    }
+
+    const match = /^(\d+)([hdwm])$/.exec(dateRange.trim());
+    if (!match) {
+      return null;
+    }
+
+    const amount = Number(match[1]);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return null;
+    }
+
+    const unitMs: Record<string, number> = {
+      h: 60 * 60 * 1000,
+      d: 24 * 60 * 60 * 1000,
+      w: 7 * 24 * 60 * 60 * 1000,
+      m: 30 * 24 * 60 * 60 * 1000,
+    };
+
+    return new Date(Date.now() - amount * unitMs[match[2]]);
   }
 
   private redactPrivateIps<T extends { ipAddress?: string | null }>(logs: T[]): T[] {

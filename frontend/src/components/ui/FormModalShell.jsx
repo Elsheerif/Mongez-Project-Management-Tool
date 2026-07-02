@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useLocaleDirection } from "../../hooks/useLocaleDirection";
+import { createPortal } from "react-dom";
 
 export default function FormModalShell({
   title,
@@ -12,7 +13,7 @@ export default function FormModalShell({
   const { t } = useTranslation();
   const { dir, isRTL } = useLocaleDirection();
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
       role="dialog"
@@ -39,7 +40,8 @@ export default function FormModalShell({
 
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

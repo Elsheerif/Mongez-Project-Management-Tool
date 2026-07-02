@@ -24,6 +24,8 @@ import { MessagingLang, normalizeLang, msg } from '../templates/messaging-i18n';
 import { MessagingAuditService } from './messaging-audit.service';
 import { MessagingRateLimitGuard } from './guards/messaging-rate-limit.guard';
 import { CacheService } from '../../../infrastructure/cache/cache.service';
+import { AIClientService } from '../../ai/ai-client.service';
+import { randomUUID } from 'crypto';
 
 interface PendingApprovalItem {
   id: string;
@@ -106,6 +108,7 @@ export class MessagingCommandExecutor {
     private readonly audit: MessagingAuditService,
     private readonly rateLimiter: MessagingRateLimitGuard,
     private readonly cache: CacheService,
+    @Inject(forwardRef(() => AIClientService)) private readonly aiClient: AIClientService,
   ) {}
 
   async handleInbound(message: InboundMessage): Promise<InboundResult> {
@@ -170,7 +173,7 @@ export class MessagingCommandExecutor {
         return { reply: await this.handleDelegate(message, parsed, lang) };
 
       default:
-        return { reply: msg('UNKNOWN', lang) };
+        return this.askAI(parsed.raw, message, lang);
     }
   }
 
@@ -906,5 +909,116 @@ export class MessagingCommandExecutor {
       select: { language: true },
     });
     return normalizeLang(pref?.language);
+  }
+
+  private async askAI(
+    text: string,
+    message: InboundMessage,
+    lang: MessagingLang,
+  ): Promise<InboundResult> {
+    const traceId = randomUUID();
+    try {
+      const [user, membership, space] = await Promise.all([
+        this.prisma.user.findUnique({
+          where: { id: message.userId },
+          select: { name: true },
+        }),
+        this.prisma.membership.findUnique({
+          where: { userId_spaceId: { userId: message.userId, spaceId: message.spaceId } },
+          select: { role: { select: { name: true } } },
+        }),
+        this.prisma.space.findUnique({
+          where: { id: message.spaceId },
+          select: { name: true },
+        }),
+      ]);
+
+      const result = await this.aiClient.chat({
+        traceId,
+        userId: message.userId,
+        spaceId: message.spaceId,
+        message: text,
+        userName: user?.name ?? 'User',
+        userRole: membership?.role?.name ?? 'Member',
+        spaceName: space?.name ?? 'My Space',
+        boardName: 'All Boards',
+      });
+
+      const responseText = (result.response as string) || '';
+      if (!responseText) {
+        return { reply: msg('UNKNOWN', lang) };
+      }
+
+      // ─── 1. Persistent Database Memory (Turns) ───
+      await Promise.all([
+        this.prisma.aiConversationTurn.create({
+          data: {
+            userId: message.userId,
+            spaceId: message.spaceId,
+            role: 'user',
+            content: text,
+            traceId,
+          },
+        }),
+        this.prisma.aiConversationTurn.create({
+          data: {
+            userId: message.userId,
+            spaceId: message.spaceId,
+            role: 'assistant',
+            content: responseText,
+            traceId,
+          },
+        }),
+      ]);
+
+      // ─── 2. Redis Session Memory ───
+      const cacheKey = `ai:session:${message.userId}:${message.spaceId}`;
+      const session = (await this.cache.get<any[]>(cacheKey)) ?? [];
+      const updatedSession = [
+        ...session,
+        { role: 'user', content: text },
+        { role: 'assistant', content: responseText },
+      ].slice(-20);
+      await this.cache.set(cacheKey, updatedSession, 1800);
+
+      // ─── 3. Unified Chat Sessions (Web App Chat Sidebar History) ───
+      const sessionId = `tg-chat-${message.userId}-${message.spaceId}`;
+      const existingSession = await this.prisma.aiChatSession.findUnique({
+        where: { id: sessionId },
+      });
+
+      const newMessages = [
+        { id: `msg-${Date.now()}-1`, role: 'user', kind: 'text', text: text },
+        { id: `msg-${Date.now()}-2`, role: 'assistant', kind: 'text', text: responseText, traceId },
+      ];
+
+      if (existingSession) {
+        const currentMessages = Array.isArray(existingSession.messages)
+          ? (existingSession.messages as any[])
+          : [];
+        await this.prisma.aiChatSession.update({
+          where: { id: sessionId },
+          data: {
+            messages: [...currentMessages, ...newMessages],
+            updatedAt: new Date(),
+          },
+        });
+      } else {
+        await this.prisma.aiChatSession.create({
+          data: {
+            id: sessionId,
+            userId: message.userId,
+            title: 'Telegram Assistant',
+            messages: newMessages,
+            context: { spaceId: message.spaceId },
+          },
+        });
+      }
+
+      return { reply: responseText };
+    } catch (err: any) {
+      this.logger.error(`[${traceId}] Telegram AI chat fallback failed: ${err.message || err}`);
+      return { reply: msg('UNKNOWN', lang) };
+    }
   }
 }

@@ -1,0 +1,49 @@
+# ──────────────────────────────────────────────
+# Stage 1: Build
+# ──────────────────────────────────────────────
+FROM node:20-alpine AS builder
+WORKDIR /app
+
+# Install dependencies first (better layer caching)
+COPY package*.json ./
+RUN npm ci --frozen-lockfile
+
+# Copy source and build
+COPY . .
+RUN npm run build
+
+# Generate Prisma client for linux/alpine target
+RUN npx prisma generate
+
+# ──────────────────────────────────────────────
+# Stage 2: Production runtime (minimal image)
+# ──────────────────────────────────────────────
+FROM node:20-alpine AS runtime
+WORKDIR /app
+
+# curl for HEALTHCHECK
+RUN apk add --no-cache curl
+
+# Create non-root user
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+
+# Copy only production node_modules
+COPY --from=builder /app/package*.json ./
+RUN npm ci --frozen-lockfile --omit=dev
+
+# Copy built app
+COPY --from=builder /app/dist ./dist
+
+# Copy Prisma schema + generated client
+COPY --from=builder /app/prisma ./prisma
+COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
+COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
+
+USER appuser
+
+EXPOSE 3000
+
+HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
+  CMD curl -f http://localhost:3000/api/v1/health || exit 1
+
+CMD ["node", "dist/main"]

@@ -36,6 +36,10 @@ const OrganizationStep = ({ values, onChange, onNext, onBack }) => {
       setError(t("registerUi.organization.validations.nameRequired"));
       return;
     }
+    if (values.name.trim().length < 2) {
+      setError(t("registerUi.organization.validations.nameTooShort"));
+      return;
+    }
     setError("");
     onNext();
   };

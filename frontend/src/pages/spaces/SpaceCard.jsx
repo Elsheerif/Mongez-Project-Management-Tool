@@ -45,51 +45,53 @@ const SpaceCard = ({ space, onEdit, onDelete, onInvite }) => {
   };
 
   return (
-    <article
-      className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm animate-fadeIn dark:border-slate-700 dark:bg-slate-800"
-      aria-label={t("spacesPage.spaceAria", { name: space.name })}
-    >
-      <SpaceCardHeader
-        space={space}
-        expanded={expanded}
-        onToggle={() => setExpanded((value) => !value)}
-        onInvite={() => onInvite(space.id)}
-        onSettings={() => onEdit(space)}
-        onMore={() => onDelete(space.id)}
-      />
+    <>
+      <article
+        className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm animate-fadeIn dark:border-slate-700 dark:bg-slate-800"
+        aria-label={t("spacesPage.spaceAria", { name: space.name })}
+      >
+        <SpaceCardHeader
+          space={space}
+          expanded={expanded}
+          onToggle={() => setExpanded((value) => !value)}
+          onInvite={() => onInvite(space.id)}
+          onSettings={() => onEdit(space)}
+          onMore={() => onDelete(space.id)}
+        />
 
-      <div className={`overflow-hidden transition-all duration-300 ${expanded ? "max-h-[2000px] opacity-100" : "max-h-0 opacity-0"}`} aria-hidden={!expanded}>
-        <div className="px-6 pb-5 pt-1">
-          {isLoading ? (
-            <div className="flex flex-col items-center gap-2 py-12 text-center font-medium text-slate-500 animate-pulse">
-              <svg className="h-6 w-6 animate-spin text-indigo-500" viewBox="0 0 24 24" fill="none">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-              </svg>
-              <span>{t("spacesPage.loadingDepartments")}</span>
-            </div>
-          ) : error ? (
-            <div className="py-12 text-center font-medium text-red-500">
-              {t("spacesPage.departmentsError", { message: error.message || t("common.unknown") })}
-            </div>
-          ) : normalizedDepartments.length > 0 ? (
-            normalizedDepartments.map((department) => (
-              <DepartmentRow key={department.id} dept={department} />
-            ))
-          ) : (
-            <p className={`py-3 text-xs text-slate-400 dark:text-slate-500 ${isRTL ? "pr-2" : "pl-2"}`}>
-              {t("spacesPage.noDepartments")}
-            </p>
-          )}
+        <div className={`overflow-hidden transition-all duration-300 ${expanded ? "max-h-[2000px] opacity-100" : "max-h-0 opacity-0"}`} aria-hidden={!expanded}>
+          <div className="px-6 pb-5 pt-1">
+            {isLoading ? (
+              <div className="flex flex-col items-center gap-2 py-12 text-center font-medium text-slate-500 animate-pulse">
+                <svg className="h-6 w-6 animate-spin text-indigo-500" viewBox="0 0 24 24" fill="none">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                </svg>
+                <span>{t("spacesPage.loadingDepartments")}</span>
+              </div>
+            ) : error ? (
+              <div className="py-12 text-center font-medium text-red-500">
+                {t("spacesPage.departmentsError", { message: error.message || t("common.unknown") })}
+              </div>
+            ) : normalizedDepartments.length > 0 ? (
+              normalizedDepartments.map((department) => (
+                <DepartmentRow key={department.id} dept={department} />
+              ))
+            ) : (
+              <p className={`py-3 text-xs text-slate-400 dark:text-slate-500 ${isRTL ? "pr-2" : "pl-2"}`}>
+                {t("spacesPage.noDepartments")}
+              </p>
+            )}
 
-          <CreateDepartmentCard onClick={() => setShowCreateDepModal(true)} />
+            <CreateDepartmentCard onClick={() => setShowCreateDepModal(true)} />
+          </div>
         </div>
-      </div>
+      </article>
 
       {showCreateDepModal ? (
         <CreateDepartmentModal space={space} onSubmit={handleCreateDepartment} onClose={() => setShowCreateDepModal(false)} />
       ) : null}
-    </article>
+    </>
   );
 };
 

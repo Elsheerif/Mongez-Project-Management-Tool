@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { getAccessToken } from "../services/api/tokenService";
@@ -24,6 +24,7 @@ export const SocketProvider = ({ children }) => {
   const [onlineUsers, setOnlineUsers] = useState({});
   const [typingUsers, setTypingUsers] = useState({});
   const socketRef = useRef(null);
+  const typingTimeoutsRef = useRef({});
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -92,6 +93,7 @@ export const SocketProvider = ({ children }) => {
       queryClient.invalidateQueries({ queryKey: ["boards"] });
       queryClient.invalidateQueries({ queryKey: ["tasks", data.id] });
       queryClient.invalidateQueries({ queryKey: ["task", data.id] });
+      queryClient.invalidateQueries({ queryKey: ["task", "details", data.id] });
       queryClient.invalidateQueries({ queryKey: ["board"] });
       queryClient.invalidateQueries({ queryKey: ["SpaceAnalytics"] });
     });
@@ -100,6 +102,7 @@ export const SocketProvider = ({ children }) => {
       console.log("Realtime Task Moved:", data);
       queryClient.invalidateQueries({ queryKey: ["boards"] });
       queryClient.invalidateQueries({ queryKey: ["board"] });
+      queryClient.invalidateQueries({ queryKey: ["task", "details", data.id] });
       queryClient.invalidateQueries({ queryKey: ["SpaceAnalytics"] });
     });
 
@@ -107,6 +110,7 @@ export const SocketProvider = ({ children }) => {
       console.log("Realtime Task Archived:", data);
       queryClient.invalidateQueries({ queryKey: ["boards"] });
       queryClient.invalidateQueries({ queryKey: ["board"] });
+      queryClient.invalidateQueries({ queryKey: ["task", "details", data.id] });
       queryClient.invalidateQueries({ queryKey: ["SpaceAnalytics"] });
     });
 
@@ -115,6 +119,7 @@ export const SocketProvider = ({ children }) => {
       queryClient.invalidateQueries({ queryKey: ["boards"] });
       queryClient.invalidateQueries({ queryKey: ["tasks", data.taskId] });
       queryClient.invalidateQueries({ queryKey: ["task", data.taskId] });
+      queryClient.invalidateQueries({ queryKey: ["task", "details", data.taskId] });
     });
 
     // Comments
@@ -122,6 +127,7 @@ export const SocketProvider = ({ children }) => {
       console.log("Realtime Comment Added:", comment);
       queryClient.invalidateQueries({ queryKey: ["comments", comment.taskId] });
       queryClient.invalidateQueries({ queryKey: ["task", comment.taskId] });
+      queryClient.invalidateQueries({ queryKey: ["task", "details", comment.taskId] });
     });
 
     // Notifications
@@ -229,6 +235,13 @@ export const SocketProvider = ({ children }) => {
 
     socketInstance.on("task:typing-status", (data) => {
       console.log("Realtime Task Typing Status:", data);
+      
+      const key = `${data.taskId}:${data.userId}`;
+      if (typingTimeoutsRef.current[key]) {
+        clearTimeout(typingTimeoutsRef.current[key]);
+        delete typingTimeoutsRef.current[key];
+      }
+
       setTypingUsers((prev) => {
         const next = { ...prev };
         if (data.isTyping) {
@@ -236,8 +249,8 @@ export const SocketProvider = ({ children }) => {
           if (!next[data.taskId].some((u) => u.userId === data.userId)) {
             next[data.taskId].push({ userId: data.userId, name: data.name || "Someone" });
           }
-          // Auto-expire typing indicator after 5s of no update
-          setTimeout(() => {
+          
+          typingTimeoutsRef.current[key] = setTimeout(() => {
             setTypingUsers((current) => {
               if (!current[data.taskId]) return current;
               const nextCurrent = { ...current };
@@ -247,6 +260,7 @@ export const SocketProvider = ({ children }) => {
               }
               return nextCurrent;
             });
+            delete typingTimeoutsRef.current[key];
           }, 5000);
         } else {
           if (next[data.taskId]) {
@@ -265,6 +279,11 @@ export const SocketProvider = ({ children }) => {
 
     return () => {
       clearInterval(heartbeatInterval);
+      
+      // Clear typing timeouts
+      Object.values(typingTimeoutsRef.current).forEach(clearTimeout);
+      typingTimeoutsRef.current = {};
+
       socketInstance.disconnect();
       if (socketRef.current === socketInstance) {
         socketRef.current = null;
@@ -272,31 +291,31 @@ export const SocketProvider = ({ children }) => {
     };
   }, [queryClient]);
 
-  const joinBoard = (boardId) => {
-    if (socket) socket.emit("join:board", boardId);
-  };
+  const joinBoard = useCallback((boardId) => {
+    if (socketRef.current) socketRef.current.emit("join:board", boardId);
+  }, []);
 
-  const leaveBoard = (boardId) => {
-    if (socket) socket.emit("leave:board", boardId);
-  };
+  const leaveBoard = useCallback((boardId) => {
+    if (socketRef.current) socketRef.current.emit("leave:board", boardId);
+  }, []);
 
-  const joinTask = (taskId) => {
-    if (socket) socket.emit("join:task", taskId);
-  };
+  const joinTask = useCallback((taskId) => {
+    if (socketRef.current) socketRef.current.emit("join:task", taskId);
+  }, []);
 
-  const leaveTask = (taskId) => {
-    if (socket) socket.emit("leave:task", taskId);
-  };
+  const leaveTask = useCallback((taskId) => {
+    if (socketRef.current) socketRef.current.emit("leave:task", taskId);
+  }, []);
 
-  const getSpacePresence = (spaceId) => {
-    if (socket) socket.emit("space:get-presence", spaceId);
-  };
+  const getSpacePresence = useCallback((spaceId) => {
+    if (socketRef.current) socketRef.current.emit("space:get-presence", spaceId);
+  }, []);
 
-  const sendTypingStatus = (taskId, isTyping) => {
-    if (socket) {
-      socket.emit("task:typing", { taskId, isTyping });
+  const sendTypingStatus = useCallback((taskId, isTyping) => {
+    if (socketRef.current) {
+      socketRef.current.emit("task:typing", { taskId, isTyping });
     }
-  };
+  }, []);
 
   return (
     <SocketContext.Provider

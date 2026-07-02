@@ -15,7 +15,15 @@ const KanbanBoard = ({setPath}) => {
   const { dir, isRtl } = useLocaleDirection();
   const [activeTab, setActiveTab] = useState("board");
   const {boardId} = useParams();
-  const { activeSpace } = useAppContext();
+  const { activeSpace, setActiveBoard } = useAppContext();
+
+  // Keep AppContext in sync with the board shown in the URL
+  useEffect(() => {
+    if (boardId) {
+      setActiveBoard(boardId);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boardId]);
 
   const {data: boardData, isLoading: boardLoading, isError: boardError, error, refetch} = useBoard(boardId);
   const {columns} = boardData || {columns: []};

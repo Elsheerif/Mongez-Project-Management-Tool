@@ -13,6 +13,11 @@ const settledValue = (result) => (result.status === "fulfilled" ? result.value.d
 
 export const getGoogleDriveAuthUrl = () => `${API_BASE_URL}/integrations/google/auth`;
 
+export const fetchGoogleDriveAuthUrl = async () => {
+  const response = await apiClient.get("/integrations/google/auth-url");
+  return response.data?.url || response.data?.data?.url || "";
+};
+
 export const disconnectGoogleDrive = async () => {
   const response = await apiClient.delete("/integrations/google");
   return response.data;
@@ -57,6 +62,7 @@ export const registerWhatsAppWebhook = async (spaceId) => {
 
 const integrationsService = {
   getGoogleDriveAuthUrl,
+  fetchGoogleDriveAuthUrl,
   disconnectGoogleDrive,
   getIntegrationStatuses,
   setupTelegram,
