@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useLocaleDirection } from "../../hooks/useLocaleDirection";
 import { dismissAiNudge, queueAiLaunchDraft, shouldShowAiNudge, snoozeAiNudgeUntilTomorrow } from "../../lib/aiLauncher";
+import MongezAIIcon from "../ui/MongezAIIcon";
 
 const AINudge = ({ onDismiss }) => {
   const [visible, setVisible] = useState(false);
@@ -52,7 +53,7 @@ const AINudge = ({ onDismiss }) => {
       dir={isRTL ? "rtl" : "ltr"}
     >
       <div className={`mb-3 flex items-start gap-2.5 ${isRTL ? "flex-row-reverse text-right" : ""}`}>
-        <i className="fa-solid fa-robot mt-0.5 text-[16px] text-indigo-500" />
+        <MongezAIIcon className="mt-0.5 text-[16px]" aria-hidden="true" />
         <p className="flex-1 text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">
           <strong className="text-slate-800 dark:text-slate-100">{t("aiPreview.nudge.greeting")}</strong>{" "}
           {t("aiPreview.nudge.body")}

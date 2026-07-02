@@ -4,6 +4,11 @@ import { useTranslation } from "react-i18next";
 import { createSpaceSchema } from "../../schemas/validationSchemas";
 import FormModalShell, { ModalActionRow } from "../../components/ui/FormModalShell";
 
+const modalLabelClass =
+  "mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300";
+const modalInputBaseClass =
+  "w-full rounded-xl border bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-500 outline-none transition-all focus:border-transparent focus:bg-white focus:ring-2 focus:ring-sky-400 dark:bg-slate-900/80 dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:bg-slate-900";
+
 export default function CreateSpaceModal({ isEdit = false, space, onSubmit, onClose }) {
   const { t } = useTranslation();
   const {
@@ -43,37 +48,37 @@ export default function CreateSpaceModal({ isEdit = false, space, onSubmit, onCl
     >
         <form onSubmit={handleSubmit(handleFormSubmit, handleInvalidSubmit)} className="space-y-4 p-6">
           <div>
-            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500" htmlFor="space-name">
+            <label className={modalLabelClass} htmlFor="space-name">
               {t("spacesPage.workspaceName")}
             </label>
             <input
               id="space-name"
               type="text"
               placeholder={t("spacesPage.workspaceNamePlaceholder")}
-              className={`w-full rounded-xl border bg-transparent px-3.5 py-2.5 text-sm outline-none transition-all focus:border-transparent focus:ring-2 focus:ring-sky-400 ${
-                errors.name ? "border-red-500 dark:border-red-900/50" : "border-slate-200 dark:border-slate-800"
+              className={`${modalInputBaseClass} ${
+                errors.name ? "border-red-500 dark:border-red-900/50" : "border-slate-200 dark:border-slate-700"
               }`}
               {...register("name")}
             />
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500" htmlFor="space-desc">
+            <label className={modalLabelClass} htmlFor="space-desc">
               {t("spacesPage.description")}
             </label>
             <textarea
               id="space-desc"
               rows={3}
               placeholder={t("spacesPage.workspaceDescriptionPlaceholder")}
-              className={`w-full rounded-xl border bg-transparent px-3.5 py-2.5 text-sm outline-none transition-all focus:border-transparent focus:ring-2 focus:ring-sky-400 ${
-                errors.description ? "border-red-500 dark:border-red-900/50" : "border-slate-200 dark:border-slate-800"
+              className={`${modalInputBaseClass} resize-y ${
+                errors.description ? "border-red-500 dark:border-red-900/50" : "border-slate-200 dark:border-slate-700"
               }`}
               {...register("description")}
             />
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500" htmlFor="space-prefix">
+            <label className={modalLabelClass} htmlFor="space-prefix">
               {t("spacesPage.taskKeyPrefix")} {isEdit ? t("spacesPage.cannotChange") : ""}
             </label>
             <input
@@ -82,13 +87,15 @@ export default function CreateSpaceModal({ isEdit = false, space, onSubmit, onCl
               disabled={isEdit}
               placeholder={t("spacesPage.taskKeyPrefixPlaceholder")}
               maxLength={5}
-              className={`w-full rounded-xl border bg-transparent px-3.5 py-2.5 text-sm font-semibold uppercase tracking-wide outline-none transition-all focus:border-transparent focus:ring-2 focus:ring-sky-400 ${
-                isEdit ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400 dark:border-slate-800 dark:bg-slate-900" : ""
-              } ${errors.prefix ? "border-red-500 dark:border-red-900/50" : "border-slate-200 dark:border-slate-800"}`}
+              className={`${modalInputBaseClass} font-semibold uppercase tracking-wide ${
+                isEdit
+                  ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-500 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-400"
+                  : ""
+              } ${errors.prefix ? "border-red-500 dark:border-red-900/50" : "border-slate-200 dark:border-slate-700"}`}
               {...register("prefix")}
             />
             {!isEdit ? (
-              <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">
+              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                 {t("spacesPage.taskKeyPrefixHint")}
               </p>
             ) : null}

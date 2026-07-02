@@ -6,7 +6,7 @@ export const NOTIFICATION_TYPE_CONFIG = {
   APPROVAL_REQUESTED: { icon: "fa-triangle-exclamation", color: "text-red-500", bg: "bg-red-100 dark:bg-red-900/30" },
   APPROVAL_RESOLVED: { icon: "fa-check-circle", color: "text-emerald-500", bg: "bg-emerald-100 dark:bg-emerald-900/30" },
   FILE_UPLOADED: { icon: "fa-arrow-up-from-bracket", color: "text-indigo-500", bg: "bg-indigo-100 dark:bg-indigo-900/30" },
-  AI_INSIGHT: { icon: "fa-robot", color: "text-purple-500", bg: "bg-purple-100 dark:bg-purple-900/30" },
+  AI_INSIGHT: { icon: "mongez-ai", color: "text-purple-500", bg: "bg-purple-100 dark:bg-purple-900/30" },
   SYSTEM: { icon: "fa-triangle-exclamation", color: "text-amber-600", bg: "bg-amber-100 dark:bg-amber-900/30" },
   WORKFLOW_APPROVAL_REQUEST: { icon: "fa-stamp", color: "text-rose-500", bg: "bg-rose-100 dark:bg-rose-900/30" },
   DIGEST: { icon: "fa-envelope-open-text", color: "text-indigo-500", bg: "bg-indigo-100 dark:bg-indigo-900/30" },

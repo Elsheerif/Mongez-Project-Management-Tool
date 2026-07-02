@@ -10,6 +10,28 @@ export const ONBOARDING_STORAGE_KEY = "pendingOnboarding";
 export const ONBOARDING_SESSION_KEY = "pendingOnboardingSession";
 export const POST_ONBOARDING_WALKTHROUGH_KEY = "mongez.postOnboardingWalkthrough";
 
+export function createInitialOnboardingDraft(overrides = {}) {
+  const organization = overrides.organization || {};
+  const invites = Array.isArray(overrides.invites) ? overrides.invites : [];
+
+  return {
+    organization: {
+      name: organization.name || "",
+      industry: organization.industry || "NGO",
+      size: organization.size || "MEDIUM",
+      country: organization.country ? String(organization.country).toUpperCase() : "EG",
+    },
+    template: overrides.template || "project-board",
+    invites:
+      invites.length > 0
+        ? invites.map((invite) => ({
+            email: invite.email || "",
+            role: String(invite.role || "MEMBER").toUpperCase(),
+          }))
+        : [{ email: "", role: "MEMBER" }],
+  };
+}
+
 export function readPendingOnboardingDraft() {
   const pending = readStorageJson(ONBOARDING_STORAGE_KEY, null);
 
@@ -17,19 +39,15 @@ export function readPendingOnboardingDraft() {
     return null;
   }
 
+  const normalized = createInitialOnboardingDraft(pending);
+
   return {
-    orgName: pending?.organization?.name || "",
-    industry: pending?.organization?.industry || "NGO",
-    size: pending?.organization?.size || "MEDIUM",
-    country: pending?.organization?.country ? String(pending.organization.country).toUpperCase() : "EG",
-    selectedTemplate: pending?.template || "project-board",
-    invites:
-      Array.isArray(pending?.invites) && pending.invites.length > 0
-        ? pending.invites.map((invite) => ({
-            email: invite.email || "",
-            role: String(invite.role || "MEMBER").toUpperCase(),
-          }))
-        : [{ email: "", role: "MEMBER" }],
+    orgName: normalized.organization.name,
+    industry: normalized.organization.industry,
+    size: normalized.organization.size,
+    country: normalized.organization.country,
+    selectedTemplate: normalized.template,
+    invites: normalized.invites,
   };
 }
 

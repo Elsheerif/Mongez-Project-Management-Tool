@@ -37,6 +37,7 @@ import {
   timeAgo,
 } from "./taskDetailsUtils";
 import { resolveAvatarUrl } from "../../utils/avatarUrl";
+import MongezAIIcon from "../../components/ui/MongezAIIcon";
 
 function renderCommentContent(content) {
   if (!content) return "";
@@ -1159,7 +1160,7 @@ function TaskDetailsPage() {
                 onClick={() => navigate('/ai')}
                 className="task-details-action-btn-primary"
               >
-                <i className="fa-solid fa-robot text-sky-600 dark:text-sky-400"></i>
+                <MongezAIIcon className="text-[1rem]" aria-hidden="true" />
                 Ask AI
               </button>
             </div>
@@ -2369,7 +2370,7 @@ function TaskDetailsPage() {
             <div className={`task-details-sidebar-card ${getRiskCardStyles()}`}>
               <div className="mb-4 flex items-center gap-2.5">
                 <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${riskSeverity === 'critical' ? 'bg-rose-100 dark:bg-rose-950/30' : riskSeverity === 'medium' ? 'bg-amber-100 dark:bg-amber-950/30' : 'bg-sky-100 dark:bg-sky-950/30'}`}>
-                  <i className={`fa-solid fa-robot text-sm ${riskSeverity === 'critical' ? 'text-rose-600 dark:text-rose-400' : riskSeverity === 'medium' ? 'text-amber-600 dark:text-amber-400' : 'text-sky-600 dark:text-sky-400'}`}></i>
+                  <MongezAIIcon className="text-sm" aria-hidden="true" />
                 </div>
                 <div>
                   <h3 className="text-sm font-extrabold text-slate-800 dark:text-slate-100">AI Workspace Copilot</h3>

@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import SourcePill from "./SourcePill";
+import MongezAIIcon from "../ui/MongezAIIcon";
 
 const AIAnswerCard = ({ answer }) => {
   const { t } = useTranslation();
@@ -11,7 +12,7 @@ const AIAnswerCard = ({ answer }) => {
       aria-label={t("searchPage.aiAnswerAria")}
     >
       <div className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-indigo-600 dark:text-indigo-300">
-        <i className="fa-solid fa-robot" aria-hidden="true" />
+        <MongezAIIcon className="text-[11px]" aria-hidden="true" />
         {t("searchPage.aiAnswerAria")}
       </div>
 

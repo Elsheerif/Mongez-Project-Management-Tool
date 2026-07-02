@@ -9,6 +9,7 @@ import {
   useMarkNotificationAsRead,
 } from "../../hooks/api/notifications/useNotifications";
 import { mapBackendNotification, resolveNotificationUrl } from "../../utils/notificationUtils";
+import MongezAIIcon from "../ui/MongezAIIcon";
 
 const HOVER_CLOSE_DELAY_MS = 180;
 
@@ -123,7 +124,11 @@ const NotificationBellButton = () => {
                 <span
                   className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${latestNotification.iconBg}`}
                 >
-                  <i className={`fa-solid ${latestNotification.icon} ${latestNotification.iconColor} text-sm`} />
+                  {latestNotification.icon === "mongez-ai" ? (
+                    <MongezAIIcon className="text-sm" aria-hidden="true" />
+                  ) : (
+                    <i className={`fa-solid ${latestNotification.icon} ${latestNotification.iconColor} text-sm`} />
+                  )}
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">

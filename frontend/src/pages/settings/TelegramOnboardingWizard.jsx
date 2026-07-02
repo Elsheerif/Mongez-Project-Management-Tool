@@ -10,6 +10,7 @@ import {
   setupTelegram,
   registerTelegramWebhook,
 } from "../../services/api/integrationsService";
+import MongezAIIcon from "../../components/ui/MongezAIIcon";
 
 const POLL_INTERVAL_MS = 3000;
 const POLL_MAX_MS = 120000; // 2 minutes
@@ -417,7 +418,7 @@ function SuccessStep({ contact, botUsername, onDone }) {
         <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400 mb-2">What happens now:</p>
         <ul className="space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
           <li className="flex items-center gap-2"><i className="fa-solid fa-bell text-sky-500" /> You'll receive notifications in Telegram</li>
-          <li className="flex items-center gap-2"><i className="fa-solid fa-robot text-purple-500" /> Use <code className="rounded bg-slate-200 px-1 dark:bg-slate-800">/ai your question</code> to chat with the AI</li>
+          <li className="flex items-center gap-2"><MongezAIIcon className="text-[1em]" aria-hidden="true" /> Use <code className="rounded bg-slate-200 px-1 dark:bg-slate-800">/ai your question</code> to chat with the AI</li>
           <li className="flex items-center gap-2"><i className="fa-solid fa-list text-slate-400" /> Use <code className="rounded bg-slate-200 px-1 dark:bg-slate-800">/help</code> to see all commands</li>
         </ul>
       </div>

@@ -49,6 +49,10 @@
   --text-secondary: #64748b;
   --text-tertiary: #94a3b8;
   --text-quaternary: #cbd5e1;
+  --form-text: #0f172a;
+  --form-placeholder: #64748b;
+  --form-placeholder-strong: #475569;
+  --surface-muted-text: #64748b;
 
   --bg-body: #f5f7fa;
   --bg-surface: #ffffff;
@@ -303,6 +307,12 @@ html[dir="rtl"] .text-right {
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
+.auth-input-shell input::placeholder,
+.auth-input-shell textarea::placeholder {
+  color: var(--form-placeholder-strong);
+  opacity: 1;
+}
+
 .auth-input-shell input:focus,
 .auth-input-shell textarea:focus,
 .auth-input-shell select:focus {
@@ -398,6 +408,10 @@ html[dir="rtl"] .text-right {
   --text-secondary: #94a3b8;
   --text-tertiary: #64748b;
   --text-quaternary: #475569;
+  --form-text: #f1f5f9;
+  --form-placeholder: #94a3b8;
+  --form-placeholder-strong: #cbd5e1;
+  --surface-muted-text: #94a3b8;
   --bg-body: #0f172a;
   --bg-surface: #1e293b;
   --bg-elevated: #334155;
@@ -490,10 +504,17 @@ html[dir="rtl"] .text-right {
 .workspace-shell input,
 .workspace-shell textarea {
   color: #f1f5f9;
+  caret-color: var(--primary);
+}
+
+.workspace-shell input::placeholder,
+.workspace-shell textarea::placeholder {
+  color: #94a3b8;
+  opacity: 1;
 }
 
 .workspace-shell .workspace-navbar input::placeholder {
-  color: #64748b;
+  color: #94a3b8;
 }
 
 .workspace-shell .workspace-navbar kbd {
@@ -505,6 +526,11 @@ html[dir="rtl"] .text-right {
 .workspace-shell .workspace-sidebar select {
   background: #0f172a;
   border-color: #334155;
+}
+
+.workspace-shell option {
+  background-color: #0f172a;
+  color: #e2e8f0;
 }
 
 .top-header {
@@ -2003,6 +2029,66 @@ html.language-switching :where(
     color 220ms var(--motion-ease-out),
     opacity 220ms var(--motion-ease-out),
     filter 220ms var(--motion-ease-out);
+}
+
+:where(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  textarea,
+  select
+) {
+  color: var(--form-text);
+  caret-color: var(--primary);
+}
+
+:where(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  textarea
+)::placeholder {
+  color: var(--form-placeholder);
+  opacity: 1;
+}
+
+option {
+  background-color: var(--bg-surface);
+  color: var(--form-text);
+}
+
+:where(
+  .auth-card,
+  .security-section,
+  .notif-section,
+  .settings-header,
+  .audit-header,
+  .audit-filters,
+  .audit-table-wrap,
+  .task-details-hero,
+  .task-details-section,
+  .task-details-sidebar-card,
+  [class*="rounded"][class*="bg-white"],
+  [class*="rounded"][class*="bg-slate-50"],
+  [class*="rounded"][class*="bg-slate-100"]
+) :where(.text-slate-400) {
+  color: var(--surface-muted-text) !important;
+}
+
+.dark :where(
+  .security-section,
+  .notif-section,
+  .settings-header,
+  .audit-header,
+  .audit-filters,
+  .audit-table-wrap,
+  .task-details-hero,
+  .task-details-section,
+  .task-details-sidebar-card,
+  [class*="bg-slate-800"],
+  [class*="bg-slate-900"],
+  [class*="bg-slate-950"],
+  [class*="dark:bg-slate-800"],
+  [class*="dark:bg-slate-900"],
+  [class*="dark:bg-slate-950"]
+) :where(.text-slate-500, .text-slate-400, [class~="dark:text-slate-500"], [class~="dark:text-slate-400"]) {
+  color: #94a3b8 !important;
 }
 
 :where(button, a, [role="button"], .settings-nav-item, .page-btn):not(:disabled):hover {

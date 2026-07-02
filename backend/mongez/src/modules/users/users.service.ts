@@ -186,7 +186,7 @@ export class UsersService {
         weekStart: 'MON',
         calendarType: 'GREGORIAN',
         holidayCountry: 'EG',
-        sessionTimeout: '30',
+        sessionTimeout: '60',
         persistentLogin: true,
         updatedAt: new Date(),
       };
@@ -204,14 +204,14 @@ export class UsersService {
   async getSessionSettings(userId: string) {
     const pref = await this.getPreferences(userId);
     return {
-      sessionTimeout: pref.sessionTimeout ?? '30',
+      sessionTimeout: pref.sessionTimeout ?? '60',
       persistentLogin: pref.persistentLogin ?? true,
     };
   }
 
   async updateSessionSettings(userId: string, dto: { sessionTimeout?: string; persistentLogin?: boolean }) {
     const allowedTimeouts = new Set(['15', '30', '60', '240', '1440', 'never']);
-    const sessionTimeout = String(dto.sessionTimeout ?? '30');
+    const sessionTimeout = String(dto.sessionTimeout ?? '60');
     if (!allowedTimeouts.has(sessionTimeout)) {
       throw new BadRequestException('Invalid session timeout value');
     }

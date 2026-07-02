@@ -7,7 +7,7 @@ const SessionManagementCard = () => {
     const { t } = useTranslation();
     const { dir } = useLocaleDirection();
 
-    const [sessionTimeout, setSessionTimeout] = useState("30");
+    const [sessionTimeout, setSessionTimeout] = useState("60");
     const [persistentLogin, setPersistentLogin] = useState(true);
 
     const [loading, setLoading] = useState(false);
