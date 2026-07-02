@@ -162,9 +162,9 @@ export class AuthController {
   @UseGuards(GoogleOAuthGuard)
   async googleAuthRedirect(@Req() req: Request, @Res() res: Response) {
     try {
-      const state = req.query.state as string;
-      const code = req.query.code as string;
-      const scope = req.query.scope as string;
+      const state = req.query?.state as string;
+      const code = req.query?.code as string;
+      const scope = req.query?.scope as string;
 
       if (state && scope?.includes('drive')) {
         await this.integrationsService.connectGoogleDrive(state, code);

@@ -3,6 +3,7 @@ import { TelegramService } from './telegram.service';
 import { TelegramRepository } from '../repositories/telegram.repository';
 import { ConfigService } from '@nestjs/config';
 import { EncryptionService } from '../../../shared/services/encryption.service';
+import { CacheService } from '../../../infrastructure/cache/cache.service';
 import * as crypto from 'crypto';
 
 const mockAxiosInstance = {
@@ -18,6 +19,7 @@ describe('TelegramService', () => {
   let repo: jest.Mocked<TelegramRepository>;
   let config: jest.Mocked<ConfigService>;
   let encryption: jest.Mocked<EncryptionService>;
+  let cache: jest.Mocked<CacheService>;
 
   beforeEach(async () => {
     repo = {
@@ -40,12 +42,19 @@ describe('TelegramService', () => {
       safeEqual: jest.fn((a, b) => a === b),
     } as any;
 
+    cache = {
+      get: jest.fn(),
+      set: jest.fn(),
+      delete: jest.fn(),
+    } as any;
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TelegramService,
         { provide: TelegramRepository, useValue: repo },
         { provide: ConfigService, useValue: config },
         { provide: EncryptionService, useValue: encryption },
+        { provide: CacheService, useValue: cache },
       ],
     }).compile();
 

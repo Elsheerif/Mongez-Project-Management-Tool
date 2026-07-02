@@ -7,7 +7,7 @@ import { MessagingCommandExecutor } from '../messaging/commands/messaging-comman
 import { ConfigService } from '@nestjs/config';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { SpaceMemberGuard } from '../spaces/guards/space-member.guard';
-import { UnauthorizedException, BadRequestException } from '@nestjs/common';
+import { UnauthorizedException, BadRequestException, NotFoundException } from '@nestjs/common';
 
 describe('TelegramController', () => {
   let controller: TelegramController;
@@ -25,6 +25,7 @@ describe('TelegramController', () => {
       sendMessage: jest.fn(),
       answerCallbackQuery: jest.fn(),
       setWebhook: jest.fn(),
+      getBotHelpText: jest.fn().mockReturnValue('help text'),
     } as any;
 
     repo = {
@@ -82,7 +83,7 @@ describe('TelegramController', () => {
         message: {
           message_id: 456,
           chat: { id: 11111 },
-          text: '/start',
+          text: '/ai /start',
           from: { username: 'tom' },
         },
       };
@@ -109,7 +110,7 @@ describe('TelegramController', () => {
       expect(repo.createMessage).toHaveBeenCalledWith(expect.objectContaining({
         direction: 'INBOUND',
         chatId: '11111',
-        content: '/start',
+        content: '/ai /start',
       }));
       expect(executor.handleInbound).toHaveBeenCalledWith({
         channel: 'TELEGRAM',
@@ -148,7 +149,7 @@ describe('TelegramController', () => {
       expect(service.sendMessage).toHaveBeenCalledWith(
         'bot-token-123',
         '11111',
-        expect.stringContaining('Please link your Mongez account'),
+        expect.stringContaining('To link your account'),
       );
     });
 
@@ -317,11 +318,11 @@ describe('TelegramController', () => {
       expect(result).toEqual({ optedIn: false });
     });
 
-    it('should throw BadRequestException if contact is missing', async () => {
+    it('should throw NotFoundException if contact is missing', async () => {
       repo.findContact.mockResolvedValue(null);
       const req = { user: { userId: 'user-1' } };
 
-      await expect(controller.optOut('space-1', req)).rejects.toThrow(BadRequestException);
+      await expect(controller.optOut('space-1', req)).rejects.toThrow(NotFoundException);
     });
   });
 

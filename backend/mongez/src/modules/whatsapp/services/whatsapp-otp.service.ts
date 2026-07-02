@@ -82,38 +82,40 @@ export class WhatsAppOtpService {
     // Send via WhatsApp (use template if available, otherwise fallback to text).
     // If the send genuinely fails we surface an error to the caller so the UI
     // does not falsely claim "code sent" while the user never receives it.
-    const account = await this.whatsapp.resolveAccount(spaceId);
-    if (!account) {
-      throw new HttpException(
-        'WhatsApp is not configured for this workspace. Ask an admin to set it up first.',
-        HttpStatus.BAD_REQUEST,
-      );
-    }
-
-    const message = `Your Mongez verification code is: ${code}\n\nThis code expires in 10 minutes. Do not share it with anyone.`;
-
-    let result: { status?: string; errorCode?: string } | undefined;
     try {
-      result = await this.whatsapp.sendText(
+      const account = await this.whatsapp.resolveAccount(spaceId);
+      if (!account) {
+        throw new HttpException(
+          'WhatsApp is not configured for this workspace. Ask an admin to set it up first.',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+
+      const message = `Your Mongez verification code is: ${code}\n\nThis code expires in 10 minutes. Do not share it with anyone.`;
+
+      const result = await this.whatsapp.sendText(
         account,
         phoneNumber,
         message,
         'otp_verification',
       );
+
+      if (result && result.status === 'FAILED') {
+        this.logger.error(
+          `WhatsApp OTP send returned FAILED for ${phoneNumber} (code: ${result.errorCode ?? 'unknown'})`,
+        );
+        throw new HttpException(
+          'WhatsApp rejected the verification message. Please verify the number is registered on WhatsApp.',
+          HttpStatus.BAD_GATEWAY,
+        );
+      }
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       this.logger.error(`Failed to send OTP WhatsApp message:`, error);
       throw new HttpException(
         'Could not send the WhatsApp verification code. Please check the number and try again.',
-        HttpStatus.BAD_GATEWAY,
-      );
-    }
-
-    if (result && result.status === 'FAILED') {
-      this.logger.error(
-        `WhatsApp OTP send returned FAILED for ${phoneNumber} (code: ${result.errorCode ?? 'unknown'})`,
-      );
-      throw new HttpException(
-        'WhatsApp rejected the verification message. Please verify the number is registered on WhatsApp.',
         HttpStatus.BAD_GATEWAY,
       );
     }

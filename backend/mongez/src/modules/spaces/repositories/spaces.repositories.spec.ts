@@ -82,7 +82,7 @@ describe('Spaces Repositories', () => {
     });
 
     it('UT-SPACE-REPO-002: should list all spaces for a user', async () => {
-      prisma.space.findMany.mockResolvedValue([{ id: 'space-1' }] as any);
+      prisma.space.findMany.mockResolvedValue([{ id: 'space-1', memberships: [] }] as any);
       prisma.space.count.mockResolvedValue(1);
       prisma.department.findMany.mockResolvedValue([] as any);
 

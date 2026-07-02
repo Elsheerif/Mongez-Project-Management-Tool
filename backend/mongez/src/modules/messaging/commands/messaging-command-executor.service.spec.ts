@@ -9,6 +9,7 @@ import { ApprovalDelegationService } from '../approvals/approval-delegation.serv
 import { MessagingAuditService } from './messaging-audit.service';
 import { MessagingRateLimitGuard } from './guards/messaging-rate-limit.guard';
 import { CacheService } from '../../../infrastructure/cache/cache.service';
+import { AIClientService } from '../../ai/ai-client.service';
 
 describe('MessagingCommandExecutor', () => {
   let executor: MessagingCommandExecutor;
@@ -62,6 +63,7 @@ describe('MessagingCommandExecutor', () => {
         { provide: MessagingAuditService, useValue: mockAudit },
         { provide: MessagingRateLimitGuard, useValue: mockRateLimiter },
         { provide: CacheService, useValue: mockCache },
+        { provide: AIClientService, useValue: {} },
       ],
     }).compile();
 

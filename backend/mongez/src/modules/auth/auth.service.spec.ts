@@ -75,7 +75,18 @@ describe('AuthService', () => {
       subscription: {
         create: jest.fn().mockResolvedValue({}),
       },
-      $transaction: jest.fn(),
+      $transaction: jest.fn(async (callback) => {
+        const mockTx = {
+          user: {
+            upsert: jest.fn().mockResolvedValue({}),
+            update: jest.fn(),
+          },
+          subscription: {
+            create: jest.fn().mockResolvedValue({}),
+          },
+        };
+        return callback(mockTx);
+      }),
     } as any;
 
     sessionService = {
@@ -123,7 +134,7 @@ describe('AuthService', () => {
           name: '',
         },
       });
-      expect(userRepo.save).toHaveBeenCalledWith(expect.any(User));
+      expect(prisma.$transaction).toHaveBeenCalled();
       expect(jwtService.generateAccessToken).toHaveBeenCalled();
       expect(jwtService.generateRefreshToken).toHaveBeenCalled();
       expect(sessionService.createSession).toHaveBeenCalled();
@@ -154,7 +165,7 @@ describe('AuthService', () => {
       await expect(service.register(registerDto)).rejects.toThrow(
         ConflictException,
       );
-      expect(userRepo.save).not.toHaveBeenCalled();
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
     // ── Password Validation Path ──────────────────────────────
@@ -166,7 +177,7 @@ describe('AuthService', () => {
       await expect(
         service.register({ email: 'test@example.com', password: 'weak' }),
       ).rejects.toThrow(BadRequestException);
-      expect(userRepo.save).not.toHaveBeenCalled();
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
     it('UT-AUTH-REG-005: should include password requirements in error message', async () => {
@@ -182,7 +193,7 @@ describe('AuthService', () => {
 
     it('UT-AUTH-REG-006: should propagate error when user save fails', async () => {
       userRepo.existsByEmail.mockResolvedValue(false);
-      userRepo.save.mockRejectedValue(new Error('DB connection lost'));
+      prisma.$transaction.mockRejectedValue(new Error('DB connection lost'));
 
       await expect(service.register(registerDto)).rejects.toThrow(
         'DB connection lost',

@@ -90,13 +90,12 @@ describe('WhatsAppOtpService', () => {
       expect(whatsapp.sendText).not.toHaveBeenCalled();
     });
 
-    it('should catch errors when sending whatsapp fails and not propagate them', async () => {
+    it('should catch errors when sending whatsapp fails and propagate them as HttpException', async () => {
       prisma.whatsAppOtpCode.count.mockResolvedValue(0);
       (bcrypt.hash as jest.Mock).mockResolvedValue('hashed-code');
       whatsapp.resolveAccount.mockRejectedValue(new Error('Network Error'));
 
-      // Should not throw
-      await expect(service.issueOtp('user-1', 'space-1', '+1234567890')).resolves.not.toThrow();
+      await expect(service.issueOtp('user-1', 'space-1', '+1234567890')).rejects.toThrow(HttpException);
       expect(prisma.whatsAppOtpCode.create).toHaveBeenCalled();
     });
   });
@@ -142,6 +141,7 @@ describe('WhatsAppOtpService', () => {
         update: {
           phoneNumber: '+1234567890',
           isVerified: true,
+          optedIn: true,
         },
       });
       expect(prisma.whatsAppOtpCode.delete).toHaveBeenCalledWith({

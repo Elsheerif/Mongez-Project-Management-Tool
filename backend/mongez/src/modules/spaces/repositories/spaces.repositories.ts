@@ -120,8 +120,9 @@ export class SpaceRepository {
 
   const data = spaces.map((space) => {
     const isOwner =
+      Array.isArray(space.memberships) &&
       space.memberships.length > 0 &&
-      space.memberships[0].role.name === 'OWNER';
+      space.memberships[0]?.role?.name === 'OWNER';
 
     const { memberships, ...spaceData } = space;
 

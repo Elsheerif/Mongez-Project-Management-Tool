@@ -5,6 +5,7 @@ import { AuthService } from './auth.service';
 import { CsrfService } from './services/csrf.service';
 import { PasswordResetService } from './services/password-reset.service';
 import { EmailVerificationService } from './services/email-verification.service';
+import { IntegrationsService } from '../integrations/integrations.service';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { SecurityHeadersGuard } from './guards/security-headers.guard';
 
@@ -14,6 +15,7 @@ describe('AuthController', () => {
   let csrfService: jest.Mocked<CsrfService>;
   let passwordResetService: jest.Mocked<PasswordResetService>;
   let emailVerificationService: jest.Mocked<EmailVerificationService>;
+  let integrationsService: jest.Mocked<IntegrationsService>;
 
   const mockAuthResult = {
     accessToken: 'access-token-123',
@@ -33,6 +35,7 @@ describe('AuthController', () => {
     headers: {
       'user-agent': 'test-agent',
     },
+    query: {},
     res: mockResponse,
     cookies: {},
     user: { userId: 'user-1' },
@@ -68,6 +71,10 @@ describe('AuthController', () => {
       isUserVerified: jest.fn(),
     } as any;
 
+    integrationsService = {
+      // Mock any methods if needed
+    } as any;
+
     const module: TestingModule = await Test.createTestingModule({
       controllers: [AuthController],
       providers: [
@@ -75,6 +82,7 @@ describe('AuthController', () => {
         { provide: CsrfService, useValue: csrfService },
         { provide: PasswordResetService, useValue: passwordResetService },
         { provide: EmailVerificationService, useValue: emailVerificationService },
+        { provide: IntegrationsService, useValue: integrationsService },
       ],
     })
       .overrideGuard(ThrottlerGuard)

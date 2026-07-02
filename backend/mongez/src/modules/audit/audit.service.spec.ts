@@ -19,6 +19,7 @@ describe('AuditService', () => {
       auditLog: {
         create: jest.fn(),
         findMany: jest.fn(),
+        count: jest.fn(),
       },
       membership: {
         findMany: jest.fn(),
@@ -26,6 +27,7 @@ describe('AuditService', () => {
       user: {
         findUnique: jest.fn().mockResolvedValue({ id: 'u-1' }),
       },
+      $transaction: jest.fn((promises) => Promise.all(promises)),
     };
 
     traceContext = {
@@ -151,17 +153,29 @@ describe('AuditService', () => {
 
   describe('findByUser()', () => {
     it('UT-AUDIT-USER-001: should find audit logs for user with pagination', async () => {
+      prisma.auditLog.count.mockResolvedValue(20);
       prisma.auditLog.findMany.mockResolvedValue([{ id: 'log-2' }]);
 
       const result = await service.findByUser('user-1', { page: 2, limit: 15 });
 
       expect(prisma.auditLog.findMany).toHaveBeenCalledWith({
         where: { userId: 'user-1' },
+        include: { user: { select: { id: true, name: true, email: true, avatarUrl: true } } },
         orderBy: { timestamp: 'desc' },
         skip: 15,
         take: 15,
       });
-      expect(result).toEqual([{ id: 'log-2' }]);
+      expect(result).toEqual({
+        logs: [{ id: 'log-2' }],
+        meta: {
+          total: 20,
+          page: 2,
+          pageSize: 15,
+          totalPages: 2,
+          hasNextPage: false,
+          hasPreviousPage: true,
+        },
+      });
     });
   });
 });
