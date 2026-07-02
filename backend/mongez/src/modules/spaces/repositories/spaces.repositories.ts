@@ -246,6 +246,12 @@ export class DepartmentRepository {
     });
   }
 
+  async findById(id: string) {
+  return this.prisma.department.findUnique({
+    where: { id },
+  });
+}
+
   async create(spaceId: string, data: { name: string; description?: string; color?: string }) {
     return this.prisma.department.create({ data: { ...data, spaceId } });
   }
@@ -288,6 +294,22 @@ export class MembershipRepository {
       data: { roleId: role.id },
     });
   }
+
+  async removeWithMembership(
+  member: { userId: string; role: { name: string } },
+  spaceId: string,
+) {
+  // last line of defense — double check owner protection
+  if (member.role.name === 'OWNER') {
+    throw new ConflictException('Cannot remove the space owner');
+  }
+
+  return this.prisma.membership.delete({
+    where: {
+      userId_spaceId: { userId: member.userId, spaceId },
+    },
+  });
+}
 
   async remove(userId: string, spaceId: string) {
     const member = await this.prisma.membership.findFirst({
