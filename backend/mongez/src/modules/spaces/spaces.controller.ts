@@ -142,19 +142,18 @@ export class SpacesController {
   }
 
   @Patch(':id/members/:userId/role')
-  @AuditLog({ action: 'membership.role_changed', entityType: 'Membership', entityIdParam: 'id' })
-  @UseGuards(SpaceMemberGuard, PermissionsGuard)
-  @SpaceRoles('OWNER', 'ADMIN')
-  @RequirePermissions(['manage', 'member'])
-  @ApiOperation({ summary: "Change a member's role" })
-  async changeRole(
-    @Req() req: any,
-    @Param('id') spaceId: string,
-    @Param('userId') userId: string,
-    @Body() dto: UpdateMemberRoleDto,
-  ) {
-    return this.spacesService.changeRole(spaceId, userId, dto, req.user.userId);
-  }
+@AuditLog({ action: 'membership.role_changed', entityType: 'Membership', entityIdParam: 'id' })
+@UseGuards(SpaceMemberGuard, PermissionsGuard)
+@SpaceRoles('OWNER', 'ADMIN')
+@RequirePermissions(['manage', 'member'])
+@ApiOperation({ summary: "Change a member's role" })
+async changeRole(
+  @Param('id') spaceId: string,
+  @Param('userId') userId: string,
+  @Body() dto: UpdateMemberRoleDto,
+) {
+  return this.spacesService.changeRole(spaceId, userId, dto);
+}
 
   @Delete(':id/members/:userId')
   @AuditLog({ action: 'membership.member_removed', entityType: 'Membership', entityIdParam: 'id' })

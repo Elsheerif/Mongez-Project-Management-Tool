@@ -83,22 +83,46 @@ export class SpacesService {
     return space;
   }
 
+  // async update(id: string, dto: UpdateSpaceDto) {
+  //   const space = await this.spaceRepo.update(id, dto);
+  //   await this.cache.invalidateEntity(this.CACHE_PREFIX, id);
+  //   await this.invalidateDependentCaches(id);
+  //   return space;
+  // }
+
   async update(id: string, dto: UpdateSpaceDto) {
+    const existing = await this.spaceRepo.findById(id);
+  
+    if (!existing) {
+      throw new NotFoundException('Space not found');
+    }
+  
     const space = await this.spaceRepo.update(id, dto);
     await this.cache.invalidateEntity(this.CACHE_PREFIX, id);
-    await this.invalidateDependentCaches(id);
     return space;
   }
 
+  // async delete(id: string) {
+  //   await this.spaceRepo.delete(id);
+  //   await this.cache.invalidateEntity(this.CACHE_PREFIX, id);
+  //   await this.invalidateDependentCaches(id);
+  // }
+
   async delete(id: string) {
-    await this.spaceRepo.delete(id);
-    await this.cache.invalidateEntity(this.CACHE_PREFIX, id);
-    await this.invalidateDependentCaches(id);
+  const existing = await this.spaceRepo.findById(id);
+
+  if (!existing) {
+    throw new NotFoundException('Space not found');
   }
+
+  await this.spaceRepo.delete(id);
+  await this.cache.invalidateEntity(this.CACHE_PREFIX, id);
+}
 
   async getStats(spaceId: string) {
     return this.spaceRepo.getStats(spaceId);
   }
+
 
   // ─── Departments ───────────────────────────────────────────
 
@@ -110,9 +134,20 @@ export class SpacesService {
     return this.deptRepo.create(spaceId, dto);
   }
 
+  // async updateDepartment(id: string, dto: UpdateDepartmentDto) {
+  //   return this.deptRepo.update(id, dto);
+  // }
+
+  
   async updateDepartment(id: string, dto: UpdateDepartmentDto) {
-    return this.deptRepo.update(id, dto);
+  const department = await this.deptRepo.findById(id);
+
+  if (!department) {
+    throw new NotFoundException('Department not found');
   }
+
+  return this.deptRepo.update(id, dto);
+}
 
   async deleteDepartment(id: string) {
     return this.deptRepo.delete(id); // throws if boards exist
@@ -124,23 +159,100 @@ export class SpacesService {
     return this.memberRepo.findBySpace(spaceId);
   }
 
-  async changeRole(spaceId: string, targetUserId: string, dto: UpdateMemberRoleDto, requesterId: string) {
-    if (targetUserId === requesterId && dto.role !== 'OWNER') {
-      throw new ForbiddenException('Owners cannot demote themselves. Please transfer ownership first.');
-    }
-    const result = await this.memberRepo.changeRole(targetUserId, spaceId, dto.role);
-    await this.cache.del(`membership:${targetUserId}:${spaceId}`).catch(() => {});
-    return result;
+  // async changeRole(spaceId: string, targetUserId: string, dto: UpdateMemberRoleDto, requesterId: string) {
+  //   if (targetUserId === requesterId && dto.role !== 'OWNER') {
+  //     throw new ForbiddenException('Owners cannot demote themselves. Please transfer ownership first.');
+  //   }
+  //   const result = await this.memberRepo.changeRole(targetUserId, spaceId, dto.role);
+  //   await this.cache.del(`membership:${targetUserId}:${spaceId}`).catch(() => {});
+  //   return result;
+  // }
+
+  async changeRole(
+  spaceId: string,
+  targetUserId: string,
+  dto: UpdateMemberRoleDto,
+) {
+  const membership = await this.prisma.membership.findFirst({
+    where: {
+      userId: targetUserId,
+      spaceId,
+    },
+    include: {
+      role: {
+        select: {
+          name: true,
+        },
+      },
+    },
+  });
+
+  if (!membership) {
+    throw new NotFoundException('Membership not found');
   }
 
-  async removeMember(spaceId: string, targetUserId: string, requesterId: string) {
-    if (targetUserId === requesterId) {
-      throw new ForbiddenException('Use the leave endpoint to leave a space');
-    }
-    const result = await this.memberRepo.remove(targetUserId, spaceId);
-    await this.cache.del(`membership:${targetUserId}:${spaceId}`).catch(() => {});
-    return result;
+  // Company owner cannot be demoted or have their role changed
+  if (membership.role.name === 'OWNER') {
+    throw new ForbiddenException(
+      'The owner role cannot be changed.',
+    );
   }
+
+  return this.memberRepo.changeRole(
+    targetUserId,
+    spaceId,
+    dto.role,
+  );
+}
+
+  // async removeMember(spaceId: string, targetUserId: string, requesterId: string) {
+  //   if (targetUserId === requesterId) {
+  //     throw new ForbiddenException('Use the leave endpoint to leave a space');
+  //   }
+  //   const result = await this.memberRepo.remove(targetUserId, spaceId);
+  //   await this.cache.del(`membership:${targetUserId}:${spaceId}`).catch(() => {});
+  //   return result;
+  // }
+
+  async removeMember(spaceId: string, targetUserId: string, requesterId: string) {
+  // Step 1: prevent self-removal
+  if (targetUserId === requesterId) {
+    throw new ForbiddenException('Use the leave endpoint to leave a space');
+  }
+
+  // Step 2: get requester membership + role
+  const requester = await this.prisma.membership.findFirst({
+    where: { userId: requesterId, spaceId },
+    include: { role: { select: { name: true } } },
+  });
+
+  // Step 3: make sure requester is actually a member
+  if (!requester) {
+    throw new NotFoundException('Requester membership not found');
+  }
+
+  // Step 4: get target membership + role
+  const target = await this.prisma.membership.findFirst({
+    where: { userId: targetUserId, spaceId },
+    include: { role: { select: { name: true } } },
+  });
+
+  // Step 5: make sure target is actually a member
+  if (!target) {
+    throw new NotFoundException('Member not found');
+  }
+
+  // Step 6: ADMIN cannot remove ADMIN or OWNER
+  if (
+    requester.role.name === 'ADMIN' &&
+    ['ADMIN', 'OWNER'].includes(target.role.name)
+  ) {
+    throw new ForbiddenException('Admins can only remove regular members');
+  }
+
+  // Step 7: pass target membership directly to repo to avoid double DB call
+  return this.memberRepo.removeWithMembership(target, spaceId);
+}
 
   async leaveSpace(spaceId: string, userId: string) {
     const result = await this.memberRepo.remove(userId, spaceId);
@@ -155,32 +267,44 @@ export class SpacesService {
   }
 
   async inviteMember(spaceId: string, dto: InviteMemberDto) {
-    // Check if user is already a member
-    const existingMember = await this.prisma.user.findFirst({
-      where: {
-        email: dto.email,
-        memberships: { some: { spaceId } },
-      },
-    });
-    if (existingMember) {
-      throw new ConflictException('This user is already a member of the space');
-    }
+  const allowedRoles = ['OWNER', 'ADMIN', 'MEMBER'];
 
-    // Check if there's already a pending invite
-    const pending = await this.prisma.invitation.findFirst({
-      where: { email: dto.email, spaceId, accepted: false, expiresAt: { gt: new Date() } },
-    });
-    if (pending) {
-      throw new ConflictException('A pending invitation already exists for this email');
-    }
-
-    const invitation = await this.invitationRepo.create(spaceId, dto.email, dto.role ?? 'MEMBER');
-    await this.emailsQueue.add(JOB_NAMES.SEND_EMAIL, {
-      type: 'invitation',
-      payload: { to: dto.email, token: invitation.token, spaceId }
-    });
-    return invitation;
+  if (!allowedRoles.includes(dto.role ?? 'MEMBER')) {
+    throw new ForbiddenException('Invalid role');
   }
+
+  const existingMember = await this.prisma.user.findFirst({
+    where: {
+      email: dto.email,
+      memberships: { some: { spaceId } },
+    },
+  });
+
+  if (existingMember) {
+    throw new ConflictException('This user is already a member of the space');
+  }
+
+  const pending = await this.prisma.invitation.findFirst({
+    where: {
+      email: dto.email,
+      spaceId,
+      accepted: false,
+      expiresAt: { gt: new Date() },
+    },
+  });
+
+  if (pending) {
+    throw new ConflictException(
+      'A pending invitation already exists for this email',
+    );
+  }
+
+  return this.invitationRepo.create(
+    spaceId,
+    dto.email,
+    dto.role ?? 'MEMBER',
+  );
+}
 
   async cancelInvitation(inviteId: string) {
     return this.invitationRepo.delete(inviteId);
