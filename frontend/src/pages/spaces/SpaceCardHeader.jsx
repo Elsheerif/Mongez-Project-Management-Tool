@@ -3,10 +3,12 @@ import OwnerBadge from "../../components/ui/OwnerBadge";
 import StatItem from "../../components/ui/StatItem";
 import Button from "../../components/ui/Button";
 import { useLocaleDirection } from "../../hooks/useLocaleDirection";
+import { useEffect } from "react";
 
 const SpaceCardHeader = ({ space, expanded, onToggle, onInvite, onSettings, onMore }) => {
   const { t } = useTranslation();
   const { isRTL } = useLocaleDirection();
+  
 
   return (
     <div
@@ -45,11 +47,12 @@ const SpaceCardHeader = ({ space, expanded, onToggle, onInvite, onSettings, onMo
           <i className="fa-solid fa-gear text-slate-500 dark:text-slate-400" />
         </Button>
 
-        {space.isOwner || space.role === "OWNER" || space.role === "ADMIN" ? (
+
+        {space.isOwner  ? (
           <Button
             variant="outline"
             size="md"
-            onClick={onMore}
+            onClick={()=>onMore(space.id)}
             aria-label={t("spacesPage.deleteSpaceAria", { name: space.name })}
             title={t("spacesPage.deleteSpace")}
             className="hover:!bg-red-50 hover:!text-red-600 dark:hover:!bg-red-950/20"

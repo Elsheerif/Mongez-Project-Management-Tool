@@ -42,6 +42,7 @@ export default function SpacesPage({ setPath }) {
 
   const remaining = Math.max(0, QUOTA.total - normalizedSpaces.length);
 
+  
   useEffect(() => {
     setPath([
       {
