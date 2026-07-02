@@ -11,6 +11,8 @@ jobs:
   test-backend:
     name: 🧪 Test Backend
     runs-on: ubuntu-latest
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
     services:
       postgres:
         image: postgres:16
