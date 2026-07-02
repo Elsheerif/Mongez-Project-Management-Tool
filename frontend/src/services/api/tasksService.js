@@ -67,14 +67,26 @@ export const getBoardTasksPage = async (boardId, params = {}) => {
  * @param {Object} [params] - Pagination parameters
  * @returns {Promise<Object>} Paginated search results
  */
+const buildTaskSearchParams = (query, spaceId, params = {}) => {
+  const { q: paramsQuery, ...restParams } = params;
+  const searchQuery = String(query ?? paramsQuery ?? "").trim();
+
+  return {
+    ...(searchQuery ? { q: searchQuery } : {}),
+    spaceId,
+    ...restParams,
+  };
+};
+
 export const searchTasks = async (query, spaceId, params = {}) => {
   const response = await apiClient.get("/tasks/search", {
-    params: {
-      q: query,
-      spaceId,
-      ...params,
-    },
+    params: buildTaskSearchParams(query, spaceId, params),
   });
+  return normalizeTaskList(response.data);
+};
+
+export const listSpaceTasks = async (spaceId, params = {}) => {
+  const response = await apiClient.get(`/spaces/${spaceId}/tasks`, { params });
   return normalizeTaskList(response.data);
 };
 
@@ -315,6 +327,7 @@ const tasksService = {
   getBoardTasks,
   getBoardTasksPage,
   searchTasks,
+  listSpaceTasks,
   getTask,
   updateTask,
   moveTask,

@@ -31,6 +31,34 @@ export const getCsrfToken = async (force = false) => {
   return csrfTokenValue;
 };
 
+export const refreshAuthTokens = async () => {
+  const refreshToken = getRefreshToken();
+
+  if (!refreshToken) {
+    clearClientSessionData();
+    throw new Error("No refresh token available.");
+  }
+
+  const response = await axios.post(
+    `${API_BASE_URL}/auth/refresh`,
+    { refreshToken },
+    { withCredentials: true }
+  );
+
+  const { accessToken: nextAccessToken, refreshToken: nextRefreshToken } =
+    response.data?.data ?? response.data;
+
+  setTokens({
+    accessToken: nextAccessToken,
+    refreshToken: nextRefreshToken,
+  });
+
+  return {
+    accessToken: nextAccessToken,
+    refreshToken: nextRefreshToken,
+  };
+};
+
 const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "/api/v1",
   withCredentials: true,
@@ -98,28 +126,9 @@ apiClient.interceptors.response.use(
       originalRequest._retry = true;
 
       try {
-        const refreshToken = getRefreshToken();
+        const { accessToken: nextAccessToken } = await refreshAuthTokens();
 
-        if (!refreshToken) {
-          clearClientSessionData();
-          return Promise.reject(new Error("No refresh token available."));
-        }
-
-        const response = await axios.post(
-          `${API_BASE_URL}/auth/refresh`,
-          { refreshToken },
-          { withCredentials: true }
-        );
-
-        const { accessToken: nextAccessToken, refreshToken: nextRefreshToken } =
-          response.data?.data ?? response.data;
-
-        setTokens({
-          accessToken: nextAccessToken,
-          refreshToken: nextRefreshToken,
-        });
-
-        originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+        originalRequest.headers.Authorization = `Bearer ${nextAccessToken}`;
 
         return apiClient(originalRequest);
       } catch (refreshError) {

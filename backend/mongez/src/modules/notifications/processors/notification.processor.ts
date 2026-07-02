@@ -155,13 +155,15 @@ export class NotificationProcessor extends WorkerHost {
   }>) {
     const event = job.data;
     
-    // Safety check in case payload is missing or not cast correctly
-    if (!event.payload || !event.payload.eventId) {
-      this.logger.warn(`Event ${event.id} missing payload.eventId, skipping idempotency check.`);
+    // Safety check in case payload is missing or not cast correctly.
+    // Older seeded outbox rows may not include payload.eventId, so fall back to
+    // the persisted outbox id to preserve idempotency without dropping them.
+    if (!event.payload) {
+      this.logger.warn(`Event ${event.id} missing payload, skipping notification processing.`);
       return;
     }
 
-    const { eventId } = event.payload;
+    const eventId = event.payload.eventId || event.id;
 
     try {
       const userIds: string[] = event.payload['assigneeIds'] || [];
@@ -217,7 +219,7 @@ export class NotificationProcessor extends WorkerHost {
     }
 
     const spaceId = event.payload.spaceId || '';
-    const eventId = event.payload.eventId;
+    const eventId = event.payload.eventId || event.id;
     const priority = (event.payload.priority || 'NORMAL') as 'LOW' | 'NORMAL' | 'HIGH' | 'CRITICAL';
 
     // Check presence

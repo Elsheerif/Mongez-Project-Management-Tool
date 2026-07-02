@@ -11,6 +11,8 @@ import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { MoveTaskDto } from './dto/move-task.dto';
 import { FilterTasksDto } from './dto/filter-tasks.dto';
+import { SearchTasksDto } from './dto/search-tasks.dto';
+import { ListSpaceTasksDto } from './dto/list-space-tasks.dto';
 import { CreateCommentDto, UpdateCommentDto } from './dto/comment.dto';
 import { LogTimeDto } from './dto/log-time.dto';
 import { AddDependencyDto } from './dto/add-dependency.dto';
@@ -39,19 +41,29 @@ export class TasksController {
     return paginate(data, total, filters.page, filters.limit);
   }
 
+  @Get('spaces/:spaceId/tasks')
+  @UseGuards(SpaceMemberGuard)
+  @ApiOperation({ summary: 'List tasks in a space' })
+  async getBySpace(@Param('spaceId') spaceId: string, @Query() filters: ListSpaceTasksDto) {
+    const pageNum = filters.page ? parseInt(filters.page, 10) : 1;
+    const limitNum = filters.limit ? parseInt(filters.limit, 10) : 20;
+    const { data, total } = await this.tasksService.getSpaceTasks(spaceId, pageNum, limitNum);
+    return paginate(data, total, pageNum, limitNum);
+  }
+
   @Get('tasks/search')
   @UseGuards(SpaceMemberGuard)
   @ApiOperation({ summary: 'Full-text search across space' })
-  async search(
-    @Query('q') query: string,
-    @Query('spaceId') spaceId: string,
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
-  ) {
-    const pageNum = page ? parseInt(page, 10) : 1;
-    const limitNum = limit ? parseInt(limit, 10) : 20;
+  async search(@Query() filters: SearchTasksDto) {
+    const pageNum = filters.page ? parseInt(filters.page, 10) : 1;
+    const limitNum = filters.limit ? parseInt(filters.limit, 10) : 20;
     const skip = (pageNum - 1) * limitNum;
-    const { data, total } = await this.tasksService.search(query, spaceId, skip, limitNum);
+    const { data, total } = await this.tasksService.search(
+      filters.q?.trim() || '',
+      filters.spaceId,
+      skip,
+      limitNum,
+    );
     return paginate(data, total, pageNum, limitNum);
   }
 

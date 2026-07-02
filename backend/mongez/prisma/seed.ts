@@ -4518,6 +4518,238 @@ pushSeed(userActivities,
   },
 );
 
+const presentationDemoSpaces = [
+  {
+    key: 'acme',
+    spaceId: 'space-acme',
+    prefix: 'ACM',
+    color: '#2563EB',
+    members: ['user-owner', 'user-admin', 'user-engineer', 'user-qa', 'user-finance'],
+    boards: [
+      { boardId: 'board-acme-sprint', backlogColumnId: 'col-acme-sprint-backlog', activeColumnId: 'col-acme-sprint-progress', reviewColumnId: 'col-acme-sprint-review', doneColumnId: 'col-acme-sprint-review', themes: ['release hardening', 'API polish', 'mobile QA', 'onboarding automation'] },
+      { boardId: 'board-acme-bugs', backlogColumnId: 'col-acme-bugs-reported', activeColumnId: 'col-acme-bugs-fixing', reviewColumnId: 'col-acme-bugs-triaged', doneColumnId: 'col-acme-bugs-verified', themes: ['socket stability', 'permission audit', 'dashboard defects', 'calendar sync'] },
+    ],
+  },
+  {
+    key: 'growth',
+    spaceId: 'space-growth',
+    prefix: 'GST',
+    color: '#DC2626',
+    members: ['user-owner', 'user-admin', 'user-creative', 'user-program', 'user-finance', 'user-ops'],
+    boards: [
+      { boardId: 'board-growth-calendar', backlogColumnId: 'col-growth-calendar-ideas', activeColumnId: 'col-growth-calendar-draft', reviewColumnId: 'col-growth-calendar-review', doneColumnId: 'col-growth-calendar-live', themes: ['monthly social plan', 'launch copy', 'creator briefs', 'email sequence'] },
+      { boardId: 'board-growth-campaigns', backlogColumnId: 'col-growth-campaigns-backlog', activeColumnId: 'col-growth-campaigns-production', reviewColumnId: 'col-growth-campaigns-launch', doneColumnId: 'col-growth-campaigns-complete', themes: ['paid launch', 'reporting pack', 'client approvals', 'budget pacing'] },
+    ],
+  },
+  {
+    key: 'meridian',
+    spaceId: 'space-meridian',
+    prefix: 'MRD',
+    color: '#0F766E',
+    members: ['user-owner', 'user-admin', 'user-creative', 'user-program', 'user-finance'],
+    boards: [
+      { boardId: 'board-meridian-strategy', backlogColumnId: 'col-meridian-strategy-backlog', activeColumnId: 'col-meridian-strategy-active', reviewColumnId: 'col-meridian-strategy-review', doneColumnId: 'col-meridian-strategy-done', themes: ['dealer offer workshop', 'CRM journey', 'showroom launch', 'retention sprint'] },
+      { boardId: 'board-meridian-creative', backlogColumnId: 'col-meridian-creative-brief', activeColumnId: 'col-meridian-creative-design', reviewColumnId: 'col-meridian-creative-review', doneColumnId: 'col-meridian-creative-delivered', themes: ['landing page refresh', 'UGC edits', 'vehicle art direction', 'dealer photo approvals'] },
+      { boardId: 'board-meridian-media', backlogColumnId: 'col-meridian-media-queued', activeColumnId: 'col-meridian-media-live', reviewColumnId: 'col-meridian-media-optimize', doneColumnId: 'col-meridian-media-complete', themes: ['Meta lead generation', 'Google Search pacing', 'monthly variance report', 'audience rebuild'] },
+    ],
+  },
+  {
+    key: 'oasis',
+    spaceId: 'space-oasis',
+    prefix: 'OAS',
+    color: '#0284C7',
+    members: ['user-owner', 'user-admin', 'user-creative', 'user-program', 'user-qa', 'user-ops'],
+    boards: [
+      { boardId: 'board-oasis-social', backlogColumnId: 'col-oasis-social-ideas', activeColumnId: 'col-oasis-social-production', reviewColumnId: 'col-oasis-social-review', doneColumnId: 'col-oasis-social-published', themes: ['clinic social calendar', 'doctor reels', 'community coverage', 'patient education'] },
+      { boardId: 'board-oasis-production', backlogColumnId: 'col-oasis-production-prepro', activeColumnId: 'col-oasis-production-edit', reviewColumnId: 'col-oasis-production-compliance', doneColumnId: 'col-oasis-production-ready', themes: ['testimonial cut', 'release forms', 'hygiene series', 'compliance export'] },
+    ],
+  },
+  {
+    key: 'northstar',
+    spaceId: 'space-northstar',
+    prefix: 'NST',
+    color: '#7C3AED',
+    members: ['user-owner', 'user-admin', 'user-creative', 'user-program', 'user-engineer'],
+    boards: [
+      { boardId: 'board-northstar-content', backlogColumnId: 'col-northstar-content-pitch', activeColumnId: 'col-northstar-content-writing', reviewColumnId: 'col-northstar-content-review', doneColumnId: 'col-northstar-content-live', themes: ['seasonal hotel campaign', 'influencer itinerary', 'guest lifecycle copy', 'destination guide'] },
+      { boardId: 'board-northstar-analytics', backlogColumnId: 'col-northstar-analytics-intake', activeColumnId: 'col-northstar-analytics-build', reviewColumnId: 'col-northstar-analytics-review', doneColumnId: 'col-northstar-analytics-shipped', themes: ['executive KPI deck', 'booking attribution', 'occupancy dashboard', 'channel anomaly review'] },
+    ],
+  },
+];
+
+const presentationStatuses = [
+  TaskStatus.DONE,
+  TaskStatus.DONE,
+  TaskStatus.IN_PROGRESS,
+  TaskStatus.IN_REVIEW,
+  TaskStatus.TODO,
+  TaskStatus.BLOCKED,
+];
+const presentationPriorities = [Priority.HIGH, Priority.MEDIUM, Priority.URGENT, Priority.LOW];
+const presentationTypes = ['Campaign', 'Report', 'Approval', 'Analysis', 'Design', 'Operations'];
+
+for (const space of presentationDemoSpaces) {
+  for (let monthOffset = 18; monthOffset >= 0; monthOffset -= 1) {
+    const monthAge = monthOffset * 30;
+
+    pushSeed(
+      usageRecords,
+      { id: `usage-demo-${space.key}-${monthOffset}-ai`, spaceId: space.spaceId, metric: 'AI_REQUESTS', value: 90 + monthOffset * 8 + space.boards.length * 13, recordedAt: daysAgo(monthAge + 2) },
+      { id: `usage-demo-${space.key}-${monthOffset}-tokens`, spaceId: space.spaceId, metric: 'AI_TOKENS', value: 180000 + monthOffset * 9500 + space.boards.length * 22000, recordedAt: daysAgo(monthAge + 2) },
+      { id: `usage-demo-${space.key}-${monthOffset}-storage`, spaceId: space.spaceId, metric: 'STORAGE_MB', value: 900 + monthOffset * 65 + space.boards.length * 180, recordedAt: daysAgo(monthAge + 2) },
+      { id: `usage-demo-${space.key}-${monthOffset}-members`, spaceId: space.spaceId, metric: 'MEMBERS', value: space.members.length, recordedAt: daysAgo(monthAge + 2) },
+    );
+
+    if (monthOffset % 2 === 0) {
+      const aiTraceId = `trace-demo-${space.key}-${monthOffset}`;
+      pushSeed(aiRequests, {
+        id: `ai-request-demo-${space.key}-${monthOffset}`,
+        traceId: aiTraceId,
+        userId: 'user-owner',
+        spaceId: space.spaceId,
+        intent: monthOffset % 4 === 0 ? 'report' : 'risk',
+        rawInput: `Summarize ${space.prefix} performance and blockers for month ${19 - monthOffset}.`,
+        rewrittenQuery: `Summarize active, overdue, completed, and high priority work in ${space.spaceId}.`,
+        finalResponse: 'The workspace is active across planning, delivery, approvals, and reporting. Most historical work is complete, with current risks concentrated in urgent approvals and blocked handoffs.',
+        modelUsed: 'llama-3.3-70b-versatile',
+        tokensIn: 420 + monthOffset * 7,
+        tokensOut: 130 + monthOffset * 3,
+        latencyMs: 1500 + monthOffset * 25,
+        ttftMs: 240 + monthOffset * 4,
+        qualityScore: 0.87 + (monthOffset % 3) * 0.03,
+        userFeedback: monthOffset % 6 === 0 ? 1 : null,
+        feedbackNote: monthOffset % 6 === 0 ? 'Useful for the weekly review.' : null,
+        status: 'completed',
+        createdAt: daysAgo(monthAge + 4),
+      });
+      pushSeed(userActivities, { id: `user-activity-demo-${space.key}-${monthOffset}-ai`, userId: 'user-owner', action: 'ASK_AI', feature: 'AI_CHAT', spaceId: space.spaceId, metadata: { traceId: aiTraceId }, timestamp: daysAgo(monthAge + 4) });
+    }
+
+    space.boards.forEach((board, boardIndex) => {
+      const status = monthOffset > 1
+        ? presentationStatuses[(monthOffset + boardIndex) % 3]
+        : presentationStatuses[(monthOffset + boardIndex + space.boards.length) % presentationStatuses.length];
+      const isDone = status === TaskStatus.DONE;
+      const isReview = status === TaskStatus.IN_REVIEW;
+      const isBacklog = status === TaskStatus.TODO;
+      const columnId = isDone
+        ? board.doneColumnId
+        : isReview
+          ? board.reviewColumnId
+          : isBacklog
+            ? board.backlogColumnId
+            : board.activeColumnId;
+      const taskId = `task-demo-${space.key}-${monthOffset}-${boardIndex}`;
+      const identifierNumber = 700 + monthOffset * 10 + boardIndex;
+      const assigneeId = space.members[(monthOffset + boardIndex + 1) % space.members.length];
+      const reviewerId = space.members[(monthOffset + boardIndex + 2) % space.members.length];
+      const theme = board.themes[(monthOffset + boardIndex) % board.themes.length];
+      const createdAt = daysAgo(monthAge + 12 + boardIndex);
+      const dueDate = isDone
+        ? daysAgo(monthAge + 3 + boardIndex)
+        : monthOffset === 0
+          ? daysFromNow(boardIndex + 1)
+          : daysAgo(Math.max(1, monthAge - 3 + boardIndex));
+
+      pushSeed(tasks, {
+        id: taskId,
+        identifier: `${space.prefix}-${identifierNumber}`,
+        title: `${theme} ${monthOffset === 0 ? 'current cycle' : `month ${19 - monthOffset}`}`,
+        description: `Presentation demo history for ${theme}, including planning, execution, review, and reporting data.`,
+        boardId: board.boardId,
+        columnId,
+        status,
+        priority: presentationPriorities[(monthOffset + boardIndex) % presentationPriorities.length],
+        type: presentationTypes[(monthOffset + boardIndex) % presentationTypes.length],
+        position: 50 + monthOffset * 10 + boardIndex,
+        estimatedHours: 4 + ((monthOffset + boardIndex) % 12),
+        percentDone: isDone ? 100 : status === TaskStatus.IN_REVIEW ? 85 : status === TaskStatus.IN_PROGRESS ? 55 : status === TaskStatus.BLOCKED ? 40 : 0,
+        dueDate,
+        startDate: daysAgo(monthAge + 18 + boardIndex),
+        tags: [space.prefix.toLowerCase(), theme.split(' ')[0], isDone ? 'completed' : 'active'],
+        createdById: boardIndex % 2 === 0 ? 'user-owner' : assigneeId,
+        createdAt,
+      });
+
+      pushSeed(taskAssignments, { taskId, userId: assigneeId }, { taskId, userId: 'user-owner' });
+      pushSeed(watchers, { taskId, userId: 'user-owner' }, { taskId, userId: reviewerId });
+      pushSeed(timeLogs, { id: `timelog-demo-${space.key}-${monthOffset}-${boardIndex}`, taskId, userId: assigneeId, hours: 1.5 + ((monthOffset + boardIndex) % 6), loggedAt: isDone ? daysAgo(monthAge + 5 + boardIndex) : daysAgo(Math.max(1, monthAge + boardIndex)), note: `Worked on ${theme} deliverables and handoff notes.` });
+      pushSeed(taskJournals, { id: `journal-demo-${space.key}-${monthOffset}-${boardIndex}`, taskId, userId: assigneeId, changes: { field: 'status', to: status }, note: `Moved through the ${status.toLowerCase()} step for the presentation data set.`, createdAt: daysAgo(Math.max(1, monthAge + 6 + boardIndex)) });
+      pushSeed(activities, { id: `activity-demo-${space.key}-${monthOffset}-${boardIndex}`, userId: assigneeId, taskId, type: isDone ? 'task.completed' : 'task.updated', data: { identifier: `${space.prefix}-${identifierNumber}`, status }, createdAt: daysAgo(Math.max(1, monthAge + 4 + boardIndex)) });
+      pushSeed(auditLogs, { id: `audit-demo-${space.key}-${monthOffset}-${boardIndex}`, userId: assigneeId, action: isDone ? 'TASK_COMPLETED' : 'TASK_UPDATED', entityType: 'task', entityId: taskId, diff: { status, percentDone: isDone ? 100 : 55 }, ipAddress: '127.0.0.1', timestamp: daysAgo(Math.max(1, monthAge + 4 + boardIndex)) });
+
+      if (monthOffset <= 5 || (monthOffset + boardIndex) % 4 === 0) {
+        const notificationId = `notification-demo-${space.key}-${monthOffset}-${boardIndex}`;
+        const deliveredAt = daysAgo(Math.max(1, monthAge + 2 + boardIndex));
+        pushSeed(notifications, {
+          id: notificationId,
+          userId: 'user-owner',
+          spaceId: space.spaceId,
+          type: isDone ? 'TASK_UPDATED' : status === TaskStatus.BLOCKED ? 'TASK_BLOCKED' : 'TASK_DUE',
+          priority: status === TaskStatus.BLOCKED ? NotificationPriority.HIGH : NotificationPriority.NORMAL,
+          channel: NotificationChannelType.IN_APP,
+          title: `${space.prefix}-${identifierNumber} ${isDone ? 'completed' : 'needs attention'}`,
+          body: `${theme} has ${isDone ? 'been completed' : 'new activity for review'}.`,
+          entityType: 'Task',
+          entityId: taskId,
+          status: monthOffset % 3 === 0 ? NotificationStatus.READ : NotificationStatus.DELIVERED,
+          deliveredAt,
+          readAt: monthOffset % 3 === 0 ? daysAgo(Math.max(1, monthAge + 1 + boardIndex)) : null,
+          metadata: { taskId, status },
+          createdAt: deliveredAt,
+        });
+        pushSeed(notificationEvents, { id: `notification-event-demo-${space.key}-${monthOffset}-${boardIndex}`, notificationId, userId: 'user-owner', spaceId: space.spaceId, channel: NotificationChannelType.IN_APP, eventType: 'delivered', stage: NotificationFunnelStage.DELIVERED, metadata: { taskId }, createdAt: deliveredAt });
+      }
+
+      if (monthOffset <= 2 && boardIndex === 0) {
+        const eventId = `calendar-event-demo-${space.key}-${monthOffset}`;
+        pushSeed(calendarEvents, {
+          id: eventId,
+          spaceId: space.spaceId,
+          title: `${space.prefix} ${monthOffset === 0 ? 'weekly' : 'monthly'} operating review`,
+          description: `Review active work, approvals, analytics, and owner decisions for ${space.prefix}.`,
+          startDate: monthOffset === 0 ? daysFromNow(2) : daysAgo(monthAge - 2),
+          endDate: monthOffset === 0 ? daysFromNow(2) : daysAgo(monthAge - 2),
+          allDay: false,
+          calendarType: CalendarType.GREGORIAN,
+          source: CalendarEventSource.MONGEZ,
+          visibility: CalendarEventVisibility.TEAM,
+          color: space.color,
+          location: 'Google Meet',
+          reminders: [{ minutes: 30, method: 'popup' }],
+          metadata: { spaceId: space.spaceId, recurringDemo: true },
+          taskId,
+          isTaskGenerated: true,
+          entityType: 'Task',
+          entityId: taskId,
+          createdById: 'user-owner',
+        });
+        pushSeed(
+          calendarEventParticipants,
+          { id: `calendar-participant-demo-${space.key}-${monthOffset}-owner`, eventId, userId: 'user-owner', email: 'aisha.mansour@mongez.dev', displayName: 'Aisha Mansour', status: 'ACCEPTED' },
+          { id: `calendar-participant-demo-${space.key}-${monthOffset}-lead`, eventId, userId: assigneeId, email: `${assigneeId.replace('user-', '')}@mongez.dev`, displayName: assigneeId, status: 'ACCEPTED' },
+        );
+      }
+    });
+  }
+
+  pushSeed(meetings, {
+    id: `meeting-demo-${space.key}-quarterly-business-review`,
+    spaceId: space.spaceId,
+    title: `${space.prefix} quarterly business review`,
+    description: 'Presentation-ready meeting history with decisions, risks, and follow-up tasks.',
+    audioUrl: `seed/meetings/${space.key}-qbr.mp3`,
+    transcriptUrl: `seed/meetings/${space.key}-qbr.txt`,
+    summary: {
+      decisions: ['Keep the current delivery cadence', 'Prioritize urgent approvals', 'Use analytics summary in client readout'],
+      blockers: ['Waiting on selected owner decisions', 'A few current-cycle tasks remain blocked'],
+    },
+    createdById: 'user-owner',
+    createdAt: daysAgo(21),
+    updatedAt: daysAgo(20),
+  });
+}
+
 featureFlags[0].enabledFor.push('space-meridian', 'space-oasis', 'space-northstar');
 
 const rolePermissionMatrix: Array<[string, string[]]> = [
@@ -5234,6 +5466,7 @@ async function main() {
   console.log(
     'Seed completed with realistic demo users, spaces, boards, tasks, workflow, AI, billing, messaging, and calendar data.',
   );
+  console.log('Presentation owner login: aisha.mansour@mongez.dev / Mongez123!');
   console.log('Demo login password: Mongez123!');
 }
 
