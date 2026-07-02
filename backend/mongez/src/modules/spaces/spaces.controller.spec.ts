@@ -162,9 +162,9 @@ describe('SpacesController & InvitationsController', () => {
       const dto = { role: 'ADMIN' } as any;
       service.changeRole.mockResolvedValue({ id: 'm-1', role: 'ADMIN' } as any);
 
-      const result = await spacesController.changeRole(mockRequest, 'space-1', 'user-2', dto);
+      const result = await spacesController.changeRole('space-1', 'user-2', dto);
 
-      expect(service.changeRole).toHaveBeenCalledWith('space-1', 'user-2', dto, 'user-1');
+      expect(service.changeRole).toHaveBeenCalledWith('space-1', 'user-2', dto);
       expect(result.role).toBe('ADMIN');
     });
 

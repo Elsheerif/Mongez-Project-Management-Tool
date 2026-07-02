@@ -54,6 +54,7 @@ describe('SpacesService', () => {
       findBySpace: jest.fn(),
       changeRole: jest.fn(),
       remove: jest.fn(),
+      removeWithMembership: jest.fn(),
     } as any;
 
     invitationRepo = {
@@ -66,7 +67,7 @@ describe('SpacesService', () => {
     prisma = {
       subscription: { findFirst: jest.fn().mockResolvedValue(null) },
       subscriptionPlan: { findFirst: jest.fn() },
-      membership: { count: jest.fn(), create: jest.fn() },
+      membership: { count: jest.fn(), create: jest.fn(), findFirst: jest.fn(), update: jest.fn() },
       user: { findFirst: jest.fn(), findUnique: jest.fn() },
       invitation: { findFirst: jest.fn() },
       role: { upsert: jest.fn() },
@@ -177,6 +178,7 @@ describe('SpacesService', () => {
 
   describe('update()', () => {
     it('should update space and invalidate entity cache', async () => {
+      spaceRepo.findById.mockResolvedValue(mockSpace);
       spaceRepo.update.mockResolvedValue({ ...mockSpace, name: 'Updated' });
 
       await service.update('space-1', { name: 'Updated' });
@@ -187,6 +189,7 @@ describe('SpacesService', () => {
 
   describe('delete()', () => {
     it('should delete space and invalidate entity cache', async () => {
+      spaceRepo.findById.mockResolvedValue(mockSpace);
       spaceRepo.delete.mockResolvedValue(undefined as any);
 
       await service.delete('space-1');
@@ -305,11 +308,17 @@ describe('SpacesService', () => {
     });
 
     it('should remove different user from space', async () => {
-      memberRepo.remove.mockResolvedValue(undefined as any);
+      (prisma.membership.findFirst as jest.Mock)
+        .mockResolvedValueOnce({ id: 'm-req', userId: 'user-1', role: { name: 'OWNER' } })
+        .mockResolvedValueOnce({ id: 'm-target', userId: 'user-2', role: { name: 'MEMBER' } });
+      memberRepo.removeWithMembership.mockResolvedValue(undefined as any);
 
       await service.removeMember('space-1', 'user-2', 'user-1');
 
-      expect(memberRepo.remove).toHaveBeenCalledWith('user-2', 'space-1');
+      expect(memberRepo.removeWithMembership).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'm-target' }),
+        'space-1',
+      );
     });
   });
 
@@ -325,12 +334,21 @@ describe('SpacesService', () => {
 
   describe('changeRole()', () => {
     it('should throw ForbiddenException if owner tries to demote themselves', async () => {
+      (prisma.membership.findFirst as jest.Mock).mockResolvedValue({
+        id: 'm-1',
+        role: { name: 'OWNER' },
+      });
+
       await expect(
         service.changeRole('space-1', 'user-1', { role: 'MEMBER' }, 'user-1'),
       ).rejects.toThrow(ForbiddenException);
     });
 
     it('should change role for other user', async () => {
+      (prisma.membership.findFirst as jest.Mock).mockResolvedValue({
+        id: 'm-2',
+        role: { name: 'MEMBER' },
+      });
       memberRepo.changeRole.mockResolvedValue({ userId: 'user-2', role: 'ADMIN' } as any);
 
       const result = await service.changeRole('space-1', 'user-2', { role: 'ADMIN' }, 'user-1');
