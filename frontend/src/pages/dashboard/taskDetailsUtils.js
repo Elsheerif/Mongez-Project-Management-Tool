@@ -106,6 +106,23 @@ export function getStatusBadgeClass(status) {
   return "bg-slate-50 dark:bg-slate-900/40 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800";
 }
 
+export function getTaskTypeIcon(type) {
+  switch (String(type || "Task")) {
+    case "Bug":
+      return "fa-solid fa-bug text-rose-500";
+    case "Feature":
+      return "fa-solid fa-star text-amber-500";
+    case "Milestone":
+      return "fa-solid fa-flag-checkered text-purple-500";
+    case "Research":
+      return "fa-solid fa-book text-sky-500";
+    case "Experiment":
+      return "fa-solid fa-flask text-indigo-500";
+    default:
+      return "fa-solid fa-list-check text-slate-500";
+  }
+}
+
 export function getPriorityClass(priority) {
   const normalizedPriority = String(priority || "").toUpperCase();
 

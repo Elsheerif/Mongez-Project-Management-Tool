@@ -9,6 +9,7 @@ import {
   useVerifyEmailTokenQuery,
 } from "../../hooks/useAuthQueries";
 import { useLocaleDirection } from "../../hooks/useLocaleDirection";
+import { resolveAuthError } from "../../utils/authErrorMessage";
 
 function readSearchToken(paramName) {
   try {
@@ -96,12 +97,12 @@ export default function VerifyEmailPage() {
       setMessage(result.message || t("verifyEmail.success.resendSent"));
       setResendCooldown(45);
     } catch (sendError) {
-      setError(sendError.message || t("verifyEmail.errors.resendFailed"));
+      setError(resolveAuthError(sendError, t, "verifyEmail"));
     }
   };
 
   const displayError = error || (token && verificationTokenQuery.isError
-    ? verificationTokenQuery.error?.message || t("verifyEmail.errors.verifyFailed")
+    ? resolveAuthError(verificationTokenQuery.error, t, "verifyEmail")
     : "");
   const displayMessage = message || (!token && verificationStatusQuery.isError
     ? t("verifyEmail.errors.resendSignin")

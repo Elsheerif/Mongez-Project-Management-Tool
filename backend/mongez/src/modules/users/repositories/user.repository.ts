@@ -134,4 +134,24 @@ export class UserRepository {
       update: data,
     });
   }
+
+  async updateSessionSettings(userId: string, data: { sessionTimeout: string; persistentLogin: boolean }) {
+    return this.prisma.userPreference.upsert({
+      where: { userId },
+      create: {
+        userId,
+        language: 'en',
+        timezone: 'UTC',
+        theme: 'system',
+        dateFormat: 'DD/MM/YYYY',
+        weekStart: 'MON',
+        sessionTimeout: data.sessionTimeout,
+        persistentLogin: data.persistentLogin,
+      },
+      update: {
+        sessionTimeout: data.sessionTimeout,
+        persistentLogin: data.persistentLogin,
+      },
+    });
+  }
 }

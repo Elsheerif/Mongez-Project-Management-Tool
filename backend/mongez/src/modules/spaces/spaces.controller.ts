@@ -217,13 +217,19 @@ export class SpacesController {
 
 @ApiTags('Invitations')
 @ApiBearerAuth('access-token')
-@UseGuards(JwtAuthGuard)
 @UseInterceptors(AuditLogInterceptor)
 @Controller('invitations')
 export class InvitationsController {
   constructor(private readonly spacesService: SpacesService) {}
 
+  @Get('details')
+  @ApiOperation({ summary: 'Get invitation details by token (public)' })
+  async getInvitationDetails(@Query('token') token: string) {
+    return this.spacesService.getInvitationDetails(token);
+  }
+
   @Get('accept')
+  @UseGuards(JwtAuthGuard)
   @AuditLog({ action: 'invitation.accepted', entityType: 'Invitation', entityIdParam: 'token' })
   @ApiOperation({ summary: 'Accept an invitation using the token from email link' })
   async acceptInvitation(@Req() req: any, @Query('token') token: string) {

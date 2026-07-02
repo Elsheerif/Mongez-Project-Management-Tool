@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { TaskRepository, CommentRepository, TimeLogRepository } from './repositories/tasks.repositories';
@@ -13,6 +13,7 @@ import { FilterTasksDto } from './dto/filter-tasks.dto';
 import { AssignTaskDto } from './dto/assign-task.dto';
 import { CreateCommentDto, UpdateCommentDto } from './dto/comment.dto';
 import { LogTimeDto } from './dto/log-time.dto';
+import { AddDependencyDto } from './dto/add-dependency.dto';
 import { QUEUE_NAMES, JOB_NAMES } from '../../infrastructure/queue/queue.constants';
 import { EventBus } from '@nestjs/cqrs';
 import {
@@ -111,6 +112,10 @@ export class TasksService {
   }
 
   async updateTask(id: string, dto: UpdateTaskDto, userId: string, spaceId?: string) {
+    if (dto.parentId === id) {
+      throw new BadRequestException('A task cannot be its own parent');
+    }
+
     const task = await this.taskRepo.update(id, dto, userId);
 
     const resolvedSpaceId = spaceId || (task as any).board?.department?.spaceId;
@@ -191,6 +196,10 @@ export class TasksService {
     return this.commentRepo.softDelete(commentId, authorId);
   }
 
+  async toggleCommentReaction(commentId: string, userId: string, emoji: string) {
+    return this.commentRepo.toggleReaction(commentId, userId, emoji);
+  }
+
   async logTime(taskId: string, dto: LogTimeDto, userId: string) {
     return this.timeLogRepo.logTime(taskId, userId, dto.hours, dto.description, dto.date);
   }
@@ -201,5 +210,23 @@ export class TasksService {
 
   async search(query: string, spaceId: string, skip: number, limit: number) {
     return this.taskRepo.search(query, spaceId, skip, limit);
+  }
+
+  async addDependency(taskId: string, dto: AddDependencyDto, spaceId?: string) {
+    const dependency = await this.taskRepo.addDependency(taskId, dto.targetTaskId, dto.type);
+
+    if (spaceId) {
+      this.invalidateAiCache(spaceId);
+    }
+
+    return dependency;
+  }
+
+  async removeDependency(taskId: string, dependencyId: string, spaceId?: string) {
+    await this.taskRepo.removeDependency(taskId, dependencyId);
+
+    if (spaceId) {
+      this.invalidateAiCache(spaceId);
+    }
   }
 }

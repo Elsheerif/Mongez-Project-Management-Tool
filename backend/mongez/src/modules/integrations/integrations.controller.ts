@@ -35,6 +35,13 @@ export class IntegrationsController {
     res.redirect(url);
   }
 
+  @Get('google/auth-url')
+  @UseGuards(JwtAuthGuard)
+  getGoogleAuthUrl(@Req() req: any) {
+    const userId = req.user.userId;
+    return { url: this.integrationsService.generateAuthUrl(userId) };
+  }
+
 
 
   @Get('status')

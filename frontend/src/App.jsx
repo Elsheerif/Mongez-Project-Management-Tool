@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from "react-router";
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from "react-router";
 import ErrorBoundary from "./components/ErrorBoundary";
 import ProtectedLayout from "./components/layout/ProtectedLayout";
 import PageSkeleton from "./components/loading/PageSkeleton";
@@ -24,6 +24,7 @@ const TaskDetailsPage = lazy(() => import("./pages/dashboard/TaskDetailsPage"));
 const DashboardPage = lazy(() => import("./pages/dashboard/DashboardPage"));
 const TableView = lazy(() => import("./pages/dashboard/TableView"));
 const TimelineView = lazy(() => import("./pages/dashboard/TimelineView"));
+const ListView = lazy(() => import("./pages/dashboard/ListView"));
 const CalendarPage = lazy(() => import("./pages/calendar/CalendarPage"));
 const IntegrationsPage = lazy(() => import("./pages/settings/IntegrationsPage"));
 const SettingsBillingPage = lazy(() => import("./pages/settings/SettingsBillingPage"));
@@ -32,6 +33,7 @@ const ReportsPage = lazy(() => import("./pages/reports/ReportsPage"));
 const SearchPage = lazy(() => import("./pages/search/SearchPage"));
 const MyWorkPage = lazy(() => import("./pages/mywork/MyWorkPage"));
 const InboxPage = lazy(() => import("./pages/Inbox/InboxPage"));
+const SettingsLayout = lazy(() => import("./pages/settings/SettingsLayout"));
 const SettingsPage = lazy(() => import("./pages/settings/SettingsPage"));
 const NotificationsPage = lazy(() => import("./pages/notifications/NotificationsPage"));
 const SecurityPage = lazy(() => import("./pages/security/SecurityPage"));
@@ -90,12 +92,22 @@ function ProtectedShell({ isAuthenticated, authReady }) {
 
 function AppContent() {
   const location = useLocation();
+  const navigate = useNavigate();
   const [path, setPath] = useState([]);
   const { i18n } = useTranslation();
   const [language, setLanguage] = useState(() => (i18n.resolvedLanguage || i18n.language || "en").slice(0, 2));
   const authSession = useAuthSessionQuery();
   const authReady = !authSession.isLoading;
   const isAuthenticated = Boolean(authSession.data?.isAuthenticated);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      const pendingToken = window.localStorage.getItem("pending_invitation_token");
+      if (pendingToken && !window.location.pathname.startsWith("/invitation")) {
+        navigate(`/invitation?token=${pendingToken}`);
+      }
+    }
+  }, [isAuthenticated, navigate]);
 
   useEffect(() => {
     const handleLanguageChange = (nextLanguage) => {
@@ -120,7 +132,7 @@ function AppContent() {
 
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <ErrorBoundary key={location.pathname}>
+      <ErrorBoundary>
         <div className="route-transition-shell">
         <Routes location={location}>
         <Route
@@ -146,9 +158,7 @@ function AppContent() {
         <Route
           path="/invitation"
           element={
-            <PublicOnlyRoute authReady={authReady} isAuthenticated={isAuthenticated}>
-              <AcceptInvitationPage />
-            </PublicOnlyRoute>
+            <AcceptInvitationPage />
           }
         />
         <Route
@@ -176,6 +186,7 @@ function AppContent() {
             <Route element={<Home path={path} setPath={setPath} />}>
               <Route path="spaces" element={<SpacesPage setPath={setPath} />} />
               <Route path="board/:boardId/kanban" element={<KanbanBoard setPath={setPath} />} />
+              <Route path="board/:boardId/list" element={<ListView />} />
               <Route path="whiteboard" element={<WhiteBoardPage />} />
               <Route path="ai-assistant" element={<AiAssistantPage />} />
               <Route path="tasks/:taskId" element={<TaskDetailsPage />} />
@@ -186,17 +197,19 @@ function AppContent() {
               <Route path="approvals" element={<ApprovalsPage />} />
               <Route path="workflows" element={<WorkflowInstancesList />} />
               <Route path="workflows/builder" element={<WorkflowBuilder />} />
-              <Route path="settings/integrations" element={<IntegrationsPage setPath={setPath} />} />
-              <Route path="settings/billing" element={<SettingsBillingPage setPath={setPath} />} />
-              <Route path="settings/members" element={<SettingsMembersPage setPath={setPath} />} />
               <Route path="reports" element={<ReportsPage setPath={setPath} />} />
               <Route path="my-work" element={<MyWorkPage setPath={setPath} />} />
               <Route path="search" element={<SearchPage />} />
               <Route path="inbox" element={<InboxPage setPath={setPath} />} />
-              <Route path="settings" element={<SettingsPage setPath={setPath} />} />
-              <Route path="settings/notifications" element={<NotificationsPage setPath={setPath} />} />
-              <Route path="settings/security" element={<SecurityPage setPath={setPath} />} />
-              <Route path="settings/audit-log" element={<SettingsAuditLogPage setPath={setPath} />} />
+              <Route path="settings" element={<SettingsLayout />}>
+                <Route index element={<SettingsPage setPath={setPath} />} />
+                <Route path="notifications" element={<NotificationsPage setPath={setPath} />} />
+                <Route path="security" element={<SecurityPage setPath={setPath} />} />
+                <Route path="audit-log" element={<SettingsAuditLogPage setPath={setPath} />} />
+                <Route path="members" element={<SettingsMembersPage setPath={setPath} />} />
+                <Route path="billing" element={<SettingsBillingPage setPath={setPath} />} />
+                <Route path="integrations" element={<IntegrationsPage setPath={setPath} />} />
+              </Route>
             </Route>
           </Route>
         </Route>

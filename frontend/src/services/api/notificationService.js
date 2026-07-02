@@ -95,6 +95,24 @@ export const unlinkTelegramContact = async (spaceId) => {
     return response.data;
 };
 
+/**
+ * Generate a short-lived link code for the current user.
+ * Returns { code, displayCode, botUsername, expiresInSecs }
+ */
+export const getTelegramLinkCode = async (spaceId) => {
+    const response = await apiClient.get(`/telegram/spaces/${spaceId}/link-code`);
+    return response.data;
+};
+
+/**
+ * Verify the link code after the user has sent it to the bot.
+ * Returns { contactId, chatId, username }
+ */
+export const verifyTelegramLinkCode = async (spaceId, code) => {
+    const response = await apiClient.post(`/telegram/spaces/${spaceId}/contact/verify`, { code });
+    return response.data;
+};
+
 export const requestWhatsAppOtp = async (spaceId, data) => {
     const response = await apiClient.post(`/whatsapp/spaces/${spaceId}/otp/request`, data);
     return response.data;

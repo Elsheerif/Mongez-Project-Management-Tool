@@ -17,6 +17,9 @@ export class AuthExceptionFilter implements ExceptionFilter {
       message = typeof errorResponse === 'string' 
         ? errorResponse 
         : (errorResponse as any).message || message;
+      if (typeof errorResponse === 'object' && errorResponse !== null) {
+        Object.assign(errorResponse, { message });
+      }
     }
 
     // In development, provide more detailed error information
@@ -27,6 +30,18 @@ export class AuthExceptionFilter implements ExceptionFilter {
       message: isDevelopment ? message : 'An error occurred',
       statusCode: status,
     };
+
+    if (exception instanceof HttpException) {
+      const details = exception.getResponse();
+      if (typeof details === 'object' && details !== null) {
+        Object.assign(errorResponse, details);
+        (errorResponse as any).message = isDevelopment
+          ? (details as any).message || message
+          : (details as any).twoFactorRequired
+            ? message
+            : 'An error occurred';
+      }
+    }
 
     if (isDevelopment) {
       (errorResponse as any).path = request.url;

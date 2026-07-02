@@ -229,6 +229,37 @@ export class AuthController {
     };
   }
 
+  @Get('2fa/status')
+  @UseGuards(JwtAuthGuard)
+  async getTwoFactorStatus(@Req() req: Request) {
+    const userId = (req as any).user?.userId;
+    return this.authService.getTwoFactorStatus(userId);
+  }
+
+  @Post('2fa/enable')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard)
+  async startTwoFactor(@Req() req: Request) {
+    const userId = (req as any).user?.userId;
+    return this.authService.startTwoFactor(userId);
+  }
+
+  @Post('2fa/verify')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard)
+  async verifyTwoFactor(@Req() req: Request, @Body('code') code: string) {
+    const userId = (req as any).user?.userId;
+    return this.authService.verifyTwoFactor(userId, code);
+  }
+
+  @Post('2fa/disable')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard)
+  async disableTwoFactor(@Req() req: Request, @Body('code') code: string) {
+    const userId = (req as any).user?.userId;
+    return this.authService.disableTwoFactor(userId, code);
+  }
+
   @Delete('sessions/:sessionId')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard)

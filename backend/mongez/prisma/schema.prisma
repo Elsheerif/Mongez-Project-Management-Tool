@@ -119,6 +119,13 @@ enum SubscriptionTier {
   ENTERPRISE
 }
 
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
 enum DependencyType {
   BLOCKS
   DUPLICATES
@@ -150,6 +157,7 @@ model User {
   lastLoginAt    DateTime?
   emailVerificationToken String?   @unique
   emailVerifiedAt        DateTime?
+  twoFactorEnabled Boolean  @default(false)
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
 
@@ -198,6 +206,24 @@ model User {
   sentUserDelegations       UserDelegation[]   @relation("UserDelegationsSent")
   receivedUserDelegations   UserDelegation[]   @relation("UserDelegationsReceived")
   savedViews                SavedView[]
+  twoFactorCodes            TwoFactorCode[]
+  paymentTransactions       PaymentTransaction[]
+}
+
+model TwoFactorCode {
+  id        String   @id @default(cuid())
+  userId    String
+  codeHash  String
+  purpose   String   @default("VERIFY") // VERIFY | DISABLE | LOGIN
+  expiresAt DateTime
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("two_factor_codes")
 }
 
 model UserLog {
@@ -336,6 +362,8 @@ model Space {
   userDelegations   UserDelegation[]
   savedViews        SavedView[]
   decisionRecords   DecisionRecord[]
+  paymentTransactions PaymentTransaction[]
+  invoices          Invoice[]
 }
 
 model Department {
@@ -432,6 +460,51 @@ model Subscription {
   @@index([userId])
   @@index([tier])
   @@map("subscriptions")
+}
+
+// Paymob (or other gateway) payment attempts. `mode` records whether the
+// transaction was simulated (mock) or processed against the live gateway.
+model PaymentTransaction {
+  id          String           @id @default(cuid())
+  spaceId     String
+  userId      String
+  provider    String           @default("paymob")
+  providerRef String?          // gateway order / transaction id
+  amountCents Int
+  currency    String           @default("EGP")
+  tier        SubscriptionTier
+  status      PaymentStatus    @default(PENDING)
+  mode        String           @default("mock") // mock | live
+  metadata    Json?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  space       Space            @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invoice     Invoice?
+
+  @@index([spaceId])
+  @@index([userId])
+  @@index([status])
+  @@map("payment_transactions")
+}
+
+model Invoice {
+  id            String        @id @default(cuid())
+  spaceId       String
+  transactionId String        @unique
+  number        String        @unique
+  amountCents   Int
+  currency      String        @default("EGP")
+  tier          SubscriptionTier
+  status        PaymentStatus @default(PENDING)
+  issuedAt      DateTime      @default(now())
+
+  transaction   PaymentTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  space         Space              @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+
+  @@index([spaceId])
+  @@map("invoices")
 }
 
 // Usage metering — feeds billing dashboard & quota enforcement
@@ -1139,6 +1212,8 @@ model UserPreference {
   weekStart      String   @default("MON")
   calendarType   String   @default("GREGORIAN") // 'GREGORIAN' | 'HIJRI'
   holidayCountry String   @default("EG")        // SA, AE, EG, QA, KW
+  sessionTimeout String   @default("30")        // minutes as string, or "never"
+  persistentLogin Boolean @default(true)
   updatedAt      DateTime @updatedAt
 
   @@map("user_preferences")

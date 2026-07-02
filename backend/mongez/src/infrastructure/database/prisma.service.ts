@@ -33,6 +33,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   get userSession() { return this.prisma.userSession; }
   get passwordReset() { return this.prisma.passwordReset; }
   get emailVerification() { return this.prisma.emailVerification; }
+  get twoFactorCode() { return this.prisma.twoFactorCode; }
   get role() { return this.prisma.role; }
   get permission() { return this.prisma.permission; }
   get rolePermission() { return this.prisma.rolePermission; }
@@ -47,6 +48,8 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   get spaceCounter() { return this.prisma.spaceCounter; }
   get subscriptionPlan() { return this.prisma.subscriptionPlan; }
   get subscription() { return this.prisma.subscription; }
+  get paymentTransaction() { return this.prisma.paymentTransaction; }
+  get invoice() { return this.prisma.invoice; }
 
   // ─── Boards ────────────────────────────────────────────────
   get board() { return this.prisma.board; }

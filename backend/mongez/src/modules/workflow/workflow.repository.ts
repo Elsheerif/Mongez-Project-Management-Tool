@@ -156,35 +156,60 @@ export class WorkflowRepository {
     const limitNum = Number(filters.limit || 20);
     const skip = (pageNum - 1) * limitNum;
 
-    // An instance is actionable by a reviewer if their id appears in the current
-    // step's approverIds, or if the current step's role matches one of their
-    // space memberships.
-    const where: Prisma.WorkflowInstanceWhereInput = {
-      spaceId,
-      status: { in: ['PENDING', 'IN_PROGRESS'] },
-      ...(filters.entityType ? { entityType: filters.entityType } : {}),
-      ...(filters.definitionId ? { definitionId: filters.definitionId } : {}),
-      definition: {
-        steps: {
-          some: {
-            approverIds: { has: reviewerId },
+    // Retrieve active pending instances
+    const instances = await this.prisma.workflowInstance.findMany({
+      where: {
+        spaceId,
+        status: { in: ['PENDING', 'IN_PROGRESS'] },
+        ...(filters.entityType ? { entityType: filters.entityType } : {}),
+        ...(filters.definitionId ? { definitionId: filters.definitionId } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        definition: {
+          include: {
+            steps: {
+              orderBy: { order: 'asc' },
+            },
+          },
+        },
+        requester: {
+          select: {
+            id: true,
+            name: true,
+            avatarUrl: true,
           },
         },
       },
-    };
+    });
 
-    const [data, total] = await Promise.all([
-      this.prisma.workflowInstance.findMany({
-        where,
-        skip,
-        take: limitNum,
-        orderBy: { createdAt: 'desc' },
-        include: { definition: true },
-      }),
-      this.prisma.workflowInstance.count({ where }),
-    ]);
+    // Filter in-memory: user must be an approver for the CURRENT step of the instance
+    const filtered: any[] = [];
+    for (const item of instances) {
+      const step = item.definition.steps[item.currentStep];
+      if (step && step.approverIds.includes(reviewerId)) {
+        let entityDetails: any = null;
+        if (item.entityType === 'TASK') {
+          const task = await this.prisma.task.findUnique({
+            where: { id: item.entityId },
+            select: { title: true },
+          });
+          if (task) {
+            entityDetails = { title: task.title };
+          }
+        }
+        filtered.push({
+          ...item,
+          entityDetails,
+        });
+      }
+    }
 
-    return { data, total };
+    // Apply manual pagination to the filtered results
+    const total = filtered.length;
+    const paginatedData = filtered.slice(skip, skip + limitNum);
+
+    return { data: paginatedData, total };
   }
 
   async findMyRequests(requesterId: string, spaceId: string, filters: WorkflowFilterDto) {

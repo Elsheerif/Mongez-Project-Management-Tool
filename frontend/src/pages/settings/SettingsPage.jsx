@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 import { useTranslation } from "react-i18next";
-import SettingsSidebar from "./sections/SettingsSidebar";
 import StickyFooter from "./sections/StickyFooter";
 import DangerZone from "./sections/DangerZone";
 import ProfileSection from "./sections/ProfileSection";
@@ -197,67 +196,58 @@ export default function SettingsPage({ setPath }) {
 
   if (settingsQuery.isLoading && !settingsQuery.data) {
     return (
-      <div className="flex flex-1 overflow-hidden">
-        <SettingsSidebar activeId="profile" />
-        <main className="flex flex-1 items-center justify-center bg-slate-50 px-6 text-sm text-slate-500 dark:bg-slate-900 dark:text-slate-400">
-          {t("settingsProfilePage.loading")}
-        </main>
+      <div className="mx-auto max-w-[760px] px-6 py-6 text-sm text-slate-500 dark:text-slate-400">
+        {t("settingsProfilePage.loading")}
       </div>
     );
   }
 
   return (
-    <div className="flex flex-1 overflow-hidden" dir={isRTL ? "rtl" : "ltr"}>
-      <SettingsSidebar activeId="profile" />
+    <div className={`mx-auto max-w-[760px] px-6 py-6 animate-fadeIn ${isRTL ? "text-right" : "text-left"}`}>
+      <div className="mb-8">
+        <h1 className="text-[20px] font-bold tracking-tight text-slate-900 dark:text-slate-50">{t("settingsProfilePage.title")}</h1>
+        <p className="mt-1.5 text-[14px] text-slate-500 dark:text-slate-400">
+          {t("settingsProfilePage.description")}
+        </p>
+        <p className="mt-2 text-xs font-semibold text-slate-400 dark:text-slate-500">
+          {t("settingsProfilePage.signedInAs", { name: displayName })} <span className="text-slate-600 dark:text-slate-300">{""}</span>
+        </p>
+      </div>
 
-      <main className={`flex-1 overflow-y-auto bg-slate-50 dark:bg-slate-900 ${isRTL ? "text-right" : "text-left"}`} aria-label={t("settingsProfilePage.title")}>
-        <div className="mx-auto max-w-[760px] px-6 py-6">
-          <div className="mb-8">
-            <h1 className="text-[20px] font-bold tracking-tight text-slate-900 dark:text-slate-50">{t("settingsProfilePage.title")}</h1>
-            <p className="mt-1.5 text-[14px] text-slate-500 dark:text-slate-400">
-              {t("settingsProfilePage.description")}
-            </p>
-            <p className="mt-2 text-xs font-semibold text-slate-400 dark:text-slate-500">
-              {t("settingsProfilePage.signedInAs", { name: displayName })} <span className="text-slate-600 dark:text-slate-300">{""}</span>
-            </p>
-          </div>
-
-          {pageError ? (
-            <div className="mb-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
-              {pageError}
-            </div>
-          ) : null}
-
-          {successMessage ? (
-            <div className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
-              {successMessage}
-            </div>
-          ) : null}
-
-          <ProfileSection
-            form={form}
-            onChange={handleFieldChange}
-            onAvatarUploadAttempt={handleAvatarUploadAttempt}
-          />
-          <ContactSection form={form} onChange={handleFieldChange} />
-          <PreferencesSection form={form} onChange={handleFieldChange} />
-          <DangerZone
-            title={t("settingsProfilePage.accountActions")}
-            description={t("settingsProfilePage.accountActionsDescription")}
-            actionLabel={t("settingsProfilePage.deletionUnavailable")}
-            disabled
-          />
-
-          <StickyFooter
-            onDiscard={handleDiscard}
-            onSave={handleSave}
-            hasChanges={isDirty}
-            discardDisabled={!isDirty || isSaving}
-            saveDisabled={!isDirty || isSaving}
-            saveLabel={isSaving ? t("settingsProfilePage.saving") : t("settingsProfilePage.saveChanges")}
-          />
+      {pageError ? (
+        <div className="mb-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+          {pageError}
         </div>
-      </main>
+      ) : null}
+
+      {successMessage ? (
+        <div className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+          {successMessage}
+        </div>
+      ) : null}
+
+      <ProfileSection
+        form={form}
+        onChange={handleFieldChange}
+        onAvatarUploadAttempt={handleAvatarUploadAttempt}
+      />
+      <ContactSection form={form} onChange={handleFieldChange} />
+      <PreferencesSection form={form} onChange={handleFieldChange} />
+      <DangerZone
+        title={t("settingsProfilePage.accountActions")}
+        description={t("settingsProfilePage.accountActionsDescription")}
+        actionLabel={t("settingsProfilePage.deletionUnavailable")}
+        disabled
+      />
+
+      <StickyFooter
+        onDiscard={handleDiscard}
+        onSave={handleSave}
+        hasChanges={isDirty}
+        discardDisabled={!isDirty || isSaving}
+        saveDisabled={!isDirty || isSaving}
+        saveLabel={isSaving ? t("settingsProfilePage.saving") : t("settingsProfilePage.saveChanges")}
+      />
     </div>
   );
 }

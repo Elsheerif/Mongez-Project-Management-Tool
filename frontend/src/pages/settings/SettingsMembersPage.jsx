@@ -351,12 +351,8 @@ export default function SettingsMembersPage({ setPath }) {
   };
 
   return (
-    <div className="flex flex-1 overflow-hidden">
-      <SettingsSidebar activeId="members" />
-
-      <main className="flex-1 overflow-y-auto bg-slate-50 dark:bg-slate-950" aria-label={t("members.title")} dir={isRTL ? "rtl" : "ltr"}>
-        <div className="mx-auto max-w-6xl px-6 py-6">
-          <div className={`mb-7 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between ${isRTL ? "lg:flex-row-reverse" : ""}`}>
+    <div className="mx-auto max-w-6xl px-6 py-6 animate-fadeIn" dir={isRTL ? "rtl" : "ltr"}>
+      <div className={`mb-7 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between ${isRTL ? "lg:flex-row-reverse" : ""}`}>
             <div>
               <p className="mb-2 text-xs font-bold uppercase tracking-[0.24em] text-sky-500">{t("members.eyebrow")}</p>
               <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-slate-50">{t("members.title")}</h1>
@@ -571,9 +567,7 @@ export default function SettingsMembersPage({ setPath }) {
                 )}
               </section>
             </aside>
-          </div>
-        </div>
-      </main>
     </div>
+  </div>
   );
 }

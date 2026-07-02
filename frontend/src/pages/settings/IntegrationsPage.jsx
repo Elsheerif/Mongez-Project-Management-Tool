@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocaleDirection } from "../../hooks/useLocaleDirection";
-import SettingsSidebar from "./sections/SettingsSidebar";
 import { useAppContext } from "../AppContext";
 import {
   useDisconnectGoogleDriveMutation,
@@ -10,11 +9,8 @@ import {
   useGoogleCalendarSyncMutation,
   useIntegrationStatusesQuery,
 } from "../../hooks/useSettingsQueries";
-import {
-  setupTelegram,
-  registerTelegramWebhook,
-  setupWhatsApp,
-} from "../../services/api/integrationsService";
+import { setupWhatsApp } from "../../services/api/integrationsService";
+import TelegramOnboardingWizard from "./TelegramOnboardingWizard";
 import { buildSettingsPath } from "./settingsPath";
 
 const SUPPORTED_PROVIDERS = [
@@ -395,8 +391,16 @@ export default function IntegrationsPage({ setPath }) {
     }, 0);
   }, [activeSpaceId, statuses, t]);
 
-  const handleDriveConnect = () => {
-    connectGoogleDrive();
+  const handleDriveConnect = async () => {
+    setBusyAction("google-drive");
+    setError("");
+    setSuccessMessage("");
+    try {
+      await connectGoogleDrive();
+    } catch (requestError) {
+      setError(requestError.message || t("integrations.errors.driveConnectFailed"));
+      setBusyAction("");
+    }
   };
 
   const handleDriveDisconnect = async () => {
@@ -488,15 +492,7 @@ export default function IntegrationsPage({ setPath }) {
   };
 
   return (
-    <div className="flex flex-1 overflow-hidden">
-      <SettingsSidebar activeId="integrations" />
-
-      <main
-        className="flex-1 overflow-y-auto bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-50"
-        aria-label={t("integrations.title")}
-        dir={isRTL ? "rtl" : "ltr"}
-      >
-        <div className="mx-auto max-w-6xl px-6 py-6">
+    <div className="mx-auto max-w-6xl px-6 py-6 animate-fadeIn" dir={isRTL ? "rtl" : "ltr"}>
           <div className={`mb-7 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between ${isRTL ? "lg:flex-row-reverse" : ""}`}>
             <div>
               <p className="mb-2 text-xs font-bold uppercase tracking-[0.24em] text-sky-500">{t("integrations.eyebrow")}</p>
@@ -653,13 +649,11 @@ export default function IntegrationsPage({ setPath }) {
               {t("integrations.noMatches")}
             </div>
           ) : null}
-        </div>
-      </main>
 
       {showTelegramModal && (
-        <TelegramConfigModal
+        <TelegramOnboardingWizard
           spaceId={activeSpaceId}
-          initialConfig={statuses.telegram}
+          initialStatus={statuses.telegram}
           onClose={() => setShowTelegramModal(false)}
           onSaved={() => statusesQuery.refetch()}
         />
@@ -677,142 +671,8 @@ export default function IntegrationsPage({ setPath }) {
   );
 }
 
-function TelegramConfigModal({ spaceId, initialConfig, onClose, onSaved }) {
-  const { t } = useTranslation();
-  const { isRTL } = useLocaleDirection();
-  const [botToken, setBotToken] = useState("");
-  const [botUsername, setBotUsername] = useState(initialConfig?.botUsername || "");
-  const [isActive, setIsActive] = useState(initialConfig?.isActive ?? true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [webhookStatus, setWebhookStatus] = useState("");
 
-  const handleSave = async (e) => {
-    e.preventDefault();
-    if (!botUsername.trim()) {
-      setError(t("integrations.modals.telegram.usernameRequired"));
-      return;
-    }
-    setBusy(true);
-    setError("");
-    try {
-      await setupTelegram(spaceId, {
-        botToken: botToken.trim() || undefined,
-        botUsername: botUsername.trim(),
-        isActive,
-      });
-      onSaved();
-      onClose();
-    } catch (err) {
-      setError(err.response?.data?.message || err.message || t("integrations.modals.telegram.saveFailed"));
-    } finally {
-      setBusy(false);
-    }
-  };
 
-  const handleRegisterWebhook = async () => {
-    setBusy(true);
-    setError("");
-    setWebhookStatus(t("integrations.modals.telegram.registeringWebhook"));
-    try {
-      const res = await registerTelegramWebhook(spaceId);
-      if (res.ok) {
-        setWebhookStatus(t("integrations.modals.telegram.webhookSuccess"));
-      } else {
-        setWebhookStatus(t("integrations.modals.telegram.webhookFailed"));
-      }
-    } catch (err) {
-      setWebhookStatus("");
-      setError(err.response?.data?.message || err.message || t("integrations.modals.telegram.registerFailed"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4" role="dialog" dir={isRTL ? "rtl" : "ltr"}>
-      <div className="w-full max-w-md bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl relative overflow-hidden animate-fadeIn">
-        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-sky-400 to-blue-600" />
-        <div className={`px-6 pt-6 pb-4 flex justify-between items-center border-b border-slate-100 dark:border-slate-900 ${isRTL ? "flex-row-reverse" : ""}`}>
-          <h2 className={`text-[18px] font-bold tracking-tight text-slate-800 dark:text-slate-100 flex items-center gap-2 ${isRTL ? "flex-row-reverse" : ""}`}>
-            <i className="fa-brands fa-telegram text-sky-500" /> {t("integrations.modals.telegram.title")}
-          </h2>
-          <button type="button" onClick={onClose} className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg">
-            <i className="fa-solid fa-xmark text-[16px]" />
-          </button>
-        </div>
-        <form onSubmit={handleSave} className="p-6 space-y-4">
-          {error && (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-600 dark:bg-red-500/10 dark:text-red-300">
-              {error}
-            </div>
-          )}
-          {webhookStatus && (
-            <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-700 dark:bg-sky-500/10 dark:text-sky-300 font-semibold">
-              {webhookStatus}
-            </div>
-          )}
-          <div className="space-y-1">
-            <label className={`block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider ${isRTL ? "text-right" : "text-left"}`}>{t("integrations.modals.telegram.username")}</label>
-            <input
-              type="text"
-              placeholder={t("integrations.modals.telegram.usernamePlaceholder")}
-              value={botUsername}
-              onChange={(e) => setBotUsername(e.target.value)}
-              className={`w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 ${isRTL ? "text-right" : "text-left"}`}
-            />
-          </div>
-          <div className="space-y-1">
-            <label className={`block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider ${isRTL ? "text-right" : "text-left"}`}>{t("integrations.modals.telegram.token")}</label>
-            <input
-              type="password"
-              placeholder={initialConfig?.configured ? t("integrations.modals.telegram.keepCurrentToken") : t("integrations.modals.telegram.enterToken")}
-              value={botToken}
-              onChange={(e) => setBotToken(e.target.value)}
-              className={`w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 ${isRTL ? "text-right" : "text-left"}`}
-            />
-          </div>
-          <div className={`flex items-center gap-2 pt-2 ${isRTL ? "flex-row-reverse" : ""}`}>
-            <input
-              type="checkbox"
-              id="tg-active"
-              checked={isActive}
-              onChange={(e) => setIsActive(e.target.checked)}
-              className="h-4 w-4 rounded border-gray-300 text-sky-600 focus:ring-sky-500"
-            />
-            <label htmlFor="tg-active" className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t("integrations.modals.telegram.enableChannel")}</label>
-          </div>
-          <div className={`border-t border-slate-100 dark:border-slate-900 pt-4 flex gap-2 ${isRTL ? "justify-start flex-row-reverse" : "justify-end"}`}>
-            {initialConfig?.configured && (
-              <button
-                type="button"
-                onClick={handleRegisterWebhook}
-                disabled={busy}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 rounded-xl transition cursor-pointer"
-              >
-                {t("integrations.modals.telegram.registerWebhook")}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-900 rounded-xl transition cursor-pointer"
-            >
-              {t("integrations.modals.telegram.cancel")}
-            </button>
-            <button
-              type="submit"
-              disabled={busy}
-              className="px-4 py-2 text-xs font-semibold text-white bg-sky-500 hover:bg-sky-400 rounded-xl transition cursor-pointer"
-            >
-              {busy ? t("integrations.modals.telegram.saving") : t("integrations.modals.telegram.save")}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-}
 
 function WhatsAppConfigModal({ spaceId, initialConfig, onClose, onSaved }) {
   const { t } = useTranslation();
@@ -932,7 +792,7 @@ function WhatsAppConfigModal({ spaceId, initialConfig, onClose, onSaved }) {
             />
             <label htmlFor="wa-active" className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t("integrations.modals.whatsapp.enableChannel")}</label>
           </div>
-          <div className={`bg-slate-50 dark:bg-slate-900 rounded-xl p-3 border border-slate-100 dark:border-slate-850 text-[11px] space-y-1 text-slate-500 ${isRTL ? "text-right" : "text-left"}`}>
+          <div className={`bg-slate-50 dark:bg-slate-900 rounded-xl p-3 border border-slate-100 dark:border-slate-800 text-[11px] space-y-1 text-slate-500 ${isRTL ? "text-right" : "text-left"}`}>
             <span className="font-bold text-slate-600 dark:text-slate-400 block">{t("integrations.modals.whatsapp.callbackLabel")}</span>
             <code className="bg-slate-100 dark:bg-slate-850 px-1 py-0.5 rounded break-all select-all font-mono text-[10px] text-sky-600">{webhookUrl}</code>
           </div>

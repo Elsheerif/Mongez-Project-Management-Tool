@@ -22,6 +22,22 @@ export class EmailProcessor extends WorkerHost {
   async process(job: Job<any>): Promise<any> {
     this.logger.log(`[EmailProcessor] Processing job ${job.id} (${job.name})`);
 
+    // Transactional emails (workspace invitations) use a typed payload rather
+    // than the notification { userId, title } shape.
+    if (job.data?.type === 'invitation') {
+      const { to, token, spaceId } = job.data.payload || {};
+      if (!to || !token) {
+        this.logger.error(`[EmailProcessor] Invitation job ${job.id} missing recipient or token`);
+        return { status: 'failed', error: 'Missing invitation payload' };
+      }
+
+      const success = await this.emailChannel.sendInvitationEmail(to, token, spaceId);
+      if (!success) {
+        throw new Error(`Failed to send invitation email to ${to}`);
+      }
+      return { status: 'sent', queue: 'emails', jobId: job.id };
+    }
+
     if (job.name === JOB_NAMES.SEND_EMAIL) {
       const { userId, title, body, eventId } = job.data;
       if (!userId || !title) {
@@ -30,7 +46,10 @@ export class EmailProcessor extends WorkerHost {
       }
 
       const success = await this.emailChannel.sendMailDirect(userId, title, body || '', eventId || '');
-      return { status: success ? 'sent' : 'failed', queue: 'emails', jobId: job.id };
+      if (!success) {
+        throw new Error(`Failed to send email to user ${userId} for event ${eventId}`);
+      }
+      return { status: 'sent', queue: 'emails', jobId: job.id };
     }
 
     // fallback log for other or legacy jobs

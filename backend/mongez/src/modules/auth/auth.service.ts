@@ -1,4 +1,8 @@
-import { Injectable, ConflictException, UnauthorizedException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Injectable, ConflictException, UnauthorizedException, BadRequestException, ForbiddenException, HttpException, HttpStatus } from '@nestjs/common';
+import { Queue } from 'bullmq';
+import { randomInt } from 'crypto';
+import * as bcrypt from 'bcrypt';
 import { UserRepository, UserReadModel } from './repositories/user.repository';
 import { UserLogRepository } from './repositories/user-log.repository';
 import { RefreshTokenRepository } from './repositories/refresh-token.repository';
@@ -13,6 +17,7 @@ import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { Prisma } from '@prisma/client';
 import { AuditAction } from './constants/audit-actions.constant';
 import { StorageService } from '../../infrastructure/storage/storage.service';
+import { QUEUE_NAMES, JOB_NAMES } from '../../infrastructure/queue/queue.constants';
 
 export interface AuthResult {
   accessToken: string;
@@ -28,6 +33,8 @@ export interface AuthResult {
 export class AuthService {
   private readonly MAX_FAILED_ATTEMPTS = 5;
   private readonly LOCK_DURATION_MS = 30 * 60 * 1000; // 30 minutes
+  private readonly TWO_FACTOR_CODE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+  private readonly TWO_FACTOR_MAX_ATTEMPTS = 5;
 
   constructor(
     private readonly userRepo: UserRepository,
@@ -38,6 +45,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly sessionService: SessionService,
     private readonly storage: StorageService,
+    @InjectQueue(QUEUE_NAMES.EMAILS) private readonly emailsQueue: Queue,
   ) {}
 
   /**
@@ -169,6 +177,21 @@ export class AuthService {
     if (!passwordValid) {
       await this.handleFailedLogin(user.id, ip, userAgent);
       throw new UnauthorizedException('Invalid credentials');
+    }
+
+    if (user.twoFactorEnabled) {
+      if (!dto.twoFactorCode) {
+        await this.issueTwoFactorCode(user.id, 'LOGIN');
+        throw new HttpException(
+          {
+            message: 'Two-factor verification code required. We sent a code to your email.',
+            twoFactorRequired: true,
+          },
+          HttpStatus.PRECONDITION_REQUIRED,
+        );
+      }
+
+      await this.assertValidTwoFactorCode(user.id, dto.twoFactorCode, 'LOGIN');
     }
 
     // Record successful login
@@ -374,6 +397,67 @@ export class AuthService {
   async getProfile(userId: string): Promise<UserReadModel | null> {
     const user = await this.userRepo.findById(userId);
     return this.withPublicAvatarUrl(user);
+  }
+
+  async getTwoFactorStatus(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { twoFactorEnabled: true, email: true },
+    });
+
+    if (!user) {
+      throw new BadRequestException('User not found');
+    }
+
+    return {
+      enabled: user.twoFactorEnabled,
+      deliveryMethod: 'email',
+      maskedEmail: this.maskEmail(user.email),
+    };
+  }
+
+  async startTwoFactor(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { twoFactorEnabled: true, email: true },
+    });
+
+    if (!user) {
+      throw new BadRequestException('User not found');
+    }
+
+    const purpose = user.twoFactorEnabled ? 'DISABLE' : 'VERIFY';
+    await this.issueTwoFactorCode(userId, purpose);
+
+    return {
+      deliveryMethod: 'email',
+      secret: `Code sent to ${this.maskEmail(user.email)}`,
+      qrCode: '',
+      purpose,
+    };
+  }
+
+  async verifyTwoFactor(userId: string, code: string) {
+    await this.assertValidTwoFactorCode(userId, code, 'VERIFY');
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { twoFactorEnabled: true },
+    });
+    return { enabled: true };
+  }
+
+  async disableTwoFactor(userId: string, code: string) {
+    await this.assertValidTwoFactorCode(userId, code, 'DISABLE');
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: userId },
+        data: { twoFactorEnabled: false },
+      }),
+      this.prisma.twoFactorCode.deleteMany({
+        where: { userId },
+      }),
+    ]);
+    return { enabled: false };
   }
 
   /**
@@ -601,6 +685,88 @@ export class AuthService {
         },
       });
     }
+  }
+
+  private async issueTwoFactorCode(userId: string, purpose: 'VERIFY' | 'DISABLE' | 'LOGIN') {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { email: true, name: true },
+    });
+
+    if (!user?.email) {
+      throw new BadRequestException('User email is unavailable');
+    }
+
+    const code = randomInt(100000, 999999).toString();
+    const codeHash = await bcrypt.hash(code, 10);
+
+    await this.prisma.$transaction([
+      this.prisma.twoFactorCode.deleteMany({
+        where: { userId, purpose },
+      }),
+      this.prisma.twoFactorCode.create({
+        data: {
+          userId,
+          purpose,
+          codeHash,
+          expiresAt: new Date(Date.now() + this.TWO_FACTOR_CODE_TTL_MS),
+        },
+      }),
+    ]);
+
+    await this.emailsQueue.add(JOB_NAMES.SEND_EMAIL, {
+      userId,
+      title: 'Your Mongez security code',
+      body: `Your Mongez verification code is ${code}.\n\nThis code expires in 10 minutes. If you did not request it, you can ignore this email.`,
+      eventId: `2fa-${purpose.toLowerCase()}-${Date.now()}`,
+    });
+  }
+
+  private async assertValidTwoFactorCode(
+    userId: string,
+    code: string,
+    purpose: 'VERIFY' | 'DISABLE' | 'LOGIN',
+  ) {
+    const normalized = String(code || '').trim();
+    if (!/^\d{6}$/.test(normalized)) {
+      throw new UnauthorizedException('Invalid two-factor code');
+    }
+
+    const record = await this.prisma.twoFactorCode.findFirst({
+      where: {
+        userId,
+        purpose,
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!record) {
+      throw new UnauthorizedException('Invalid or expired two-factor code');
+    }
+
+    if (record.attempts >= this.TWO_FACTOR_MAX_ATTEMPTS) {
+      await this.prisma.twoFactorCode.delete({ where: { id: record.id } });
+      throw new ForbiddenException('Too many invalid two-factor attempts. Request a new code.');
+    }
+
+    const valid = await bcrypt.compare(normalized, record.codeHash);
+    if (!valid) {
+      await this.prisma.twoFactorCode.update({
+        where: { id: record.id },
+        data: { attempts: { increment: 1 } },
+      });
+      throw new UnauthorizedException('Invalid two-factor code');
+    }
+
+    await this.prisma.twoFactorCode.delete({ where: { id: record.id } });
+  }
+
+  private maskEmail(email: string) {
+    const [name, domain] = email.split('@');
+    if (!domain) return email;
+    const visible = name.slice(0, 2);
+    return `${visible}${'*'.repeat(Math.max(2, name.length - visible.length))}@${domain}`;
   }
 
   private async withPublicAvatarUrl<T extends { avatarUrl?: string | null } | null>(user: T): Promise<T> {

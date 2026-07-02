@@ -11,7 +11,7 @@ function ViewTabs() {
 
   const tabs = [
     { to: boardId ? `/board/${boardId}/kanban` : "", icon: "fa-table-columns", label: t("viewTabs.board") },
-    { icon: "fa-list", label: t("viewTabs.list") },
+    { to: boardId ? `/board/${boardId}/list` : "", icon: "fa-list", label: t("viewTabs.list"), match: "/list" },
     { to: "/calendar", icon: "fa-calendar", label: t("viewTabs.calendar"), match: "/calendar", regular: true },
     { to: boardId ? `/board/${boardId}/timeline` : "", icon: "fa-bars-staggered", label: t("viewTabs.gantt"), match: "/timeline" },
     { to: boardId ? `/board/${boardId}/table` : "", icon: "fa-table-cells", label: t("viewTabs.table"), match: "/table" },

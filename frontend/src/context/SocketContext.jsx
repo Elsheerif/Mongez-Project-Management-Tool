@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { getAccessToken } from "../services/api/tokenService";
@@ -93,6 +93,7 @@ export const SocketProvider = ({ children }) => {
       queryClient.invalidateQueries({ queryKey: ["boards"] });
       queryClient.invalidateQueries({ queryKey: ["tasks", data.id] });
       queryClient.invalidateQueries({ queryKey: ["task", data.id] });
+      queryClient.invalidateQueries({ queryKey: ["task", "details", data.id] });
       queryClient.invalidateQueries({ queryKey: ["board"] });
       queryClient.invalidateQueries({ queryKey: ["SpaceAnalytics"] });
     });
@@ -101,6 +102,7 @@ export const SocketProvider = ({ children }) => {
       console.log("Realtime Task Moved:", data);
       queryClient.invalidateQueries({ queryKey: ["boards"] });
       queryClient.invalidateQueries({ queryKey: ["board"] });
+      queryClient.invalidateQueries({ queryKey: ["task", "details", data.id] });
       queryClient.invalidateQueries({ queryKey: ["SpaceAnalytics"] });
     });
 
@@ -108,6 +110,7 @@ export const SocketProvider = ({ children }) => {
       console.log("Realtime Task Archived:", data);
       queryClient.invalidateQueries({ queryKey: ["boards"] });
       queryClient.invalidateQueries({ queryKey: ["board"] });
+      queryClient.invalidateQueries({ queryKey: ["task", "details", data.id] });
       queryClient.invalidateQueries({ queryKey: ["SpaceAnalytics"] });
     });
 
@@ -116,6 +119,7 @@ export const SocketProvider = ({ children }) => {
       queryClient.invalidateQueries({ queryKey: ["boards"] });
       queryClient.invalidateQueries({ queryKey: ["tasks", data.taskId] });
       queryClient.invalidateQueries({ queryKey: ["task", data.taskId] });
+      queryClient.invalidateQueries({ queryKey: ["task", "details", data.taskId] });
     });
 
     // Comments
@@ -123,6 +127,7 @@ export const SocketProvider = ({ children }) => {
       console.log("Realtime Comment Added:", comment);
       queryClient.invalidateQueries({ queryKey: ["comments", comment.taskId] });
       queryClient.invalidateQueries({ queryKey: ["task", comment.taskId] });
+      queryClient.invalidateQueries({ queryKey: ["task", "details", comment.taskId] });
     });
 
     // Notifications
@@ -286,31 +291,31 @@ export const SocketProvider = ({ children }) => {
     };
   }, [queryClient]);
 
-  const joinBoard = (boardId) => {
-    if (socket) socket.emit("join:board", boardId);
-  };
+  const joinBoard = useCallback((boardId) => {
+    if (socketRef.current) socketRef.current.emit("join:board", boardId);
+  }, []);
 
-  const leaveBoard = (boardId) => {
-    if (socket) socket.emit("leave:board", boardId);
-  };
+  const leaveBoard = useCallback((boardId) => {
+    if (socketRef.current) socketRef.current.emit("leave:board", boardId);
+  }, []);
 
-  const joinTask = (taskId) => {
-    if (socket) socket.emit("join:task", taskId);
-  };
+  const joinTask = useCallback((taskId) => {
+    if (socketRef.current) socketRef.current.emit("join:task", taskId);
+  }, []);
 
-  const leaveTask = (taskId) => {
-    if (socket) socket.emit("leave:task", taskId);
-  };
+  const leaveTask = useCallback((taskId) => {
+    if (socketRef.current) socketRef.current.emit("leave:task", taskId);
+  }, []);
 
-  const getSpacePresence = (spaceId) => {
-    if (socket) socket.emit("space:get-presence", spaceId);
-  };
+  const getSpacePresence = useCallback((spaceId) => {
+    if (socketRef.current) socketRef.current.emit("space:get-presence", spaceId);
+  }, []);
 
-  const sendTypingStatus = (taskId, isTyping) => {
-    if (socket) {
-      socket.emit("task:typing", { taskId, isTyping });
+  const sendTypingStatus = useCallback((taskId, isTyping) => {
+    if (socketRef.current) {
+      socketRef.current.emit("task:typing", { taskId, isTyping });
     }
-  };
+  }, []);
 
   return (
     <SocketContext.Provider

@@ -104,3 +104,14 @@ export function useTaskDeleteDriveFileMutation(taskId) {
     },
   });
 }
+
+export function useTaskCommentReactionMutation(taskId) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ commentId, emoji }) => tasksService.toggleCommentReaction(taskId, commentId, emoji),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["task", "details", taskId] });
+    },
+  });
+}

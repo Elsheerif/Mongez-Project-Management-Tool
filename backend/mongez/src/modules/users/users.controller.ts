@@ -123,6 +123,21 @@ export class UsersController {
     return this.usersService.verifyEmail(token);
   }
 
+  @Get('me/session-settings')
+  @ApiOperation({ summary: 'Get own session security settings' })
+  async getSessionSettings(@Req() req: any) {
+    return this.usersService.getSessionSettings(req.user.userId);
+  }
+
+  @Patch('me/session-settings')
+  @ApiOperation({ summary: 'Update own session security settings' })
+  async updateSessionSettings(
+    @Req() req: any,
+    @Body() dto: { sessionTimeout?: string; persistentLogin?: boolean },
+  ) {
+    return this.usersService.updateSessionSettings(req.user.userId, dto);
+  }
+
   @Get()
   @UseGuards(RolesGuard)
   @Roles('ADMIN' as any, 'OWNER' as any)

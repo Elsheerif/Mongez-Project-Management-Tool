@@ -63,6 +63,7 @@ function SettingsSidebarItem({ item, active }) {
   return (
     <NavLink
       to={item.href}
+      end={item.href === "/settings"}
       className={({ isActive }) => `settings-nav-item ${active || isActive ? "active" : ""}`}
       aria-current={active ? "page" : undefined}
     >

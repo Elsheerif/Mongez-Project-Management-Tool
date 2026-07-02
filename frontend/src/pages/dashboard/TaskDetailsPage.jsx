@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate, useOutletContext, useParams } from 'react-router';
 import { useTranslation } from "react-i18next";
 import { useAppContext } from '../AppContext';
@@ -16,6 +16,7 @@ import {
   useTaskUploadMutation,
   useTaskAttachDriveFileMutation,
   useTaskDeleteDriveFileMutation,
+  useTaskCommentReactionMutation,
 } from '../../hooks/useTaskDetailsQueries';
 import { useIntegrationStatusesQuery } from '../../hooks/useSettingsQueries';
 import { useLocaleDirection } from "../../hooks/useLocaleDirection";
@@ -28,6 +29,7 @@ import {
   getPriorityClass,
   getRiskSeverity,
   getStatusBadgeClass,
+  getTaskTypeIcon,
   groupTimelineEventsByDate,
   MAX_ATTACHMENT_BYTES,
   PRIORITIES,
@@ -35,6 +37,31 @@ import {
   timeAgo,
 } from "./taskDetailsUtils";
 import { resolveAvatarUrl } from "../../utils/avatarUrl";
+
+function renderCommentContent(content) {
+  if (!content) return "";
+  const regex = /@\[([^\]]+)\]\(([^)]+)\)/g;
+  const parts = [];
+  let lastIndex = 0;
+  let match;
+  while ((match = regex.exec(content)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(content.substring(lastIndex, match.index));
+    }
+    const name = match[1];
+    const userId = match[2];
+    parts.push(
+      <span key={match.index} className="text-indigo-600 dark:text-indigo-400 font-bold bg-indigo-50/70 dark:bg-indigo-950/20 px-1 py-0.5 rounded-md hover:underline cursor-pointer">
+        @{name}
+      </span>
+    );
+    lastIndex = regex.lastIndex;
+  }
+  if (lastIndex < content.length) {
+    parts.push(content.substring(lastIndex));
+  }
+  return parts.length > 0 ? parts : content;
+}
 
 function TaskDetailsPage() {
   const { taskId } = useParams();
@@ -56,6 +83,7 @@ function TaskDetailsPage() {
   const deleteTaskMutation = useTaskDeleteMutation(taskId);
   const attachDriveFileMutation = useTaskAttachDriveFileMutation(taskId);
   const deleteDriveFileMutation = useTaskDeleteDriveFileMutation(taskId);
+  const toggleCommentReactionMutation = useTaskCommentReactionMutation(taskId);
 
   // Custom Mutations
   const deleteCommentMutation = useMutation({
@@ -74,6 +102,11 @@ function TaskDetailsPage() {
   const [isUploadMenuOpen, setIsUploadMenuOpen] = useState(false);
   const [isDrivePickerOpen, setIsDrivePickerOpen] = useState(false);
   const [driveSearch, setDriveSearch] = useState("");
+  const [approvalPickerOpen, setApprovalPickerOpen] = useState(false);
+  const [approvalSearch, setApprovalSearch] = useState('');
+  const [relationPickerOpen, setRelationPickerOpen] = useState(false);
+  const [relationMode, setRelationMode] = useState('dependency');
+  const [relationSearch, setRelationSearch] = useState('');
 
   const driveFilesQuery = useQuery({
     queryKey: ["google-drive", "files", driveSearch],
@@ -102,6 +135,36 @@ function TaskDetailsPage() {
     enabled: !!spaceId,
   });
 
+  const uniqueSpaceMembers = useMemo(() => {
+    const seen = new Set();
+    return spaceMembers.filter((member) => {
+      const id = getMemberId(member);
+      if (!id || seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+  }, [spaceMembers]);
+
+  const relationTasksQuery = useQuery({
+    queryKey: ["tasks", "relation-search", spaceId, relationSearch],
+    queryFn: () => tasksService.searchTasks(relationSearch, spaceId, { limit: 20 }),
+    enabled: Boolean(relationPickerOpen && spaceId),
+  });
+
+  const relationTaskResults = useMemo(() => {
+    const items = Array.isArray(relationTasksQuery.data)
+      ? relationTasksQuery.data
+      : relationTasksQuery.data?.items || relationTasksQuery.data?.data || [];
+    const excludedIds = new Set([taskId]);
+    (task?.dependencies || []).forEach((dep) => {
+      if (dep.dependsOn?.id) excludedIds.add(dep.dependsOn.id);
+    });
+    if (relationMode === 'parent' && task?.parentId) {
+      excludedIds.add(task.parentId);
+    }
+    return items.filter((candidate) => candidate.id && !excludedIds.has(candidate.id));
+  }, [relationTasksQuery.data, taskId, task?.dependencies, task?.parentId, relationMode]);
+
   const requestApprovalMutation = useMutation({
     mutationFn: (reviewerId) => approvalsService.requestApproval(taskId, { reviewerId }),
     onSuccess: () => {
@@ -116,6 +179,27 @@ function TaskDetailsPage() {
       taskApprovalsQuery.refetch();
       queryClient.invalidateQueries({ queryKey: ["approvals", "pending"] });
       setFeedbackState({ message: t("taskDetails.feedback.approvalSubmitted"), tone: "success" });
+    },
+  });
+
+  const addDependencyMutation = useMutation({
+    mutationFn: ({ targetTaskId, type }) => tasksService.addTaskDependency(taskId, { targetTaskId, type }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["task", "details", taskId] });
+      setRelationPickerOpen(false);
+      setRelationSearch('');
+      setFeedbackState({ message: "Task linked successfully", tone: "success" });
+    },
+    onError: (error) => {
+      setFeedbackState({ message: error?.response?.data?.message || error.message || "Failed to link task", tone: "error" });
+    },
+  });
+
+  const removeDependencyMutation = useMutation({
+    mutationFn: (dependencyId) => tasksService.removeTaskDependency(taskId, dependencyId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["task", "details", taskId] });
+      setFeedbackState({ message: "Dependency removed", tone: "success" });
     },
   });
 
@@ -195,9 +279,18 @@ function TaskDetailsPage() {
   const fileInputRef = useRef(null);
   const feedbackTimeoutRef = useRef(null);
 
-  const { sendTypingStatus, typingUsers } = useSocket();
+  const { sendTypingStatus, typingUsers, joinTask, leaveTask } = useSocket();
   const typingTimeoutRef = useRef(null);
   const taskTypingUsers = typingUsers[taskId] || [];
+
+  useEffect(() => {
+    if (taskId && joinTask && leaveTask) {
+      joinTask(taskId);
+      return () => {
+        leaveTask(taskId);
+      };
+    }
+  }, [taskId, joinTask, leaveTask]);
 
   const handleCommentTextChange = (text) => {
     setCommentText(text);
@@ -248,14 +341,16 @@ function TaskDetailsPage() {
       const beforeMention = commentText.substring(0, lastAtIndex);
       const afterMention = commentText.substring(cursorPos);
       const name = getMemberName(member);
-      const newText = `${beforeMention}@${name} ${afterMention}`;
+      const memberId = member.user?.id || member.id || "";
+      const insertedText = `@[${name}](${memberId}) `;
+      const newText = `${beforeMention}${insertedText}${afterMention}`;
 
       setCommentText(newText);
 
       // Move cursor after the mention
       setTimeout(() => {
         textarea.focus();
-        const newCursorPos = lastAtIndex + name.length + 2; // +2 for '@' and space
+        const newCursorPos = lastAtIndex + insertedText.length;
         textarea.setSelectionRange(newCursorPos, newCursorPos);
       }, 0);
     }
@@ -340,17 +435,20 @@ function TaskDetailsPage() {
 
   if (taskDetailsQuery.isLoading) {
     return (
-      <div className="max-w-[1600px] mx-auto w-full px-4 md:px-8 xl:px-12 py-6 animate-pulse space-y-6">
-        <div className="h-8 bg-slate-200 dark:bg-slate-800 rounded w-1/4"></div>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
-          <div className="lg:col-span-7 xl:col-span-8 space-y-6">
-            <div className="h-10 bg-slate-200 dark:bg-slate-800 rounded w-3/4"></div>
-            <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-1/2"></div>
-            <div className="h-40 bg-slate-200 dark:bg-slate-800 rounded"></div>
-          </div>
-          <div className="lg:col-span-5 xl:col-span-4 space-y-6">
-            <div className="h-28 bg-slate-200 dark:bg-slate-800 rounded"></div>
-            <div className="h-40 bg-slate-200 dark:bg-slate-800 rounded"></div>
+      <div className="task-details-page min-h-screen w-full px-4 py-6 md:px-6">
+        <div className="mx-auto max-w-[1600px] animate-pulse space-y-6">
+          <div className="h-12 rounded-[28px] bg-slate-200 dark:bg-slate-800"></div>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div className="space-y-6 lg:col-span-8">
+              <div className="h-48 rounded-[28px] bg-slate-200 dark:bg-slate-800"></div>
+              <div className="h-40 rounded-[28px] bg-slate-200 dark:bg-slate-800"></div>
+              <div className="h-56 rounded-[28px] bg-slate-200 dark:bg-slate-800"></div>
+            </div>
+            <div className="space-y-5 lg:col-span-4">
+              <div className="h-36 rounded-[24px] bg-slate-200 dark:bg-slate-800"></div>
+              <div className="h-44 rounded-[24px] bg-slate-200 dark:bg-slate-800"></div>
+              <div className="h-52 rounded-[24px] bg-slate-200 dark:bg-slate-800"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -360,7 +458,7 @@ function TaskDetailsPage() {
   if (taskDetailsQuery.isError || !task) {
     return (
       <div className="p-6 max-w-xl mx-auto mt-12">
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 dark:bg-rose-955 p-6 text-center space-y-4">
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 dark:bg-rose-950 p-6 text-center space-y-4">
           <div className="text-rose-500 dark:text-rose-400 text-3xl">
             <i className="fa-solid fa-triangle-exclamation"></i>
           </div>
@@ -661,16 +759,53 @@ function TaskDetailsPage() {
     getMemberName(m).toLowerCase().includes(assigneeSearch.toLowerCase())
   );
 
+  const filteredApprovalMembers = uniqueSpaceMembers.filter((member) =>
+    getMemberName(member).toLowerCase().includes(approvalSearch.toLowerCase())
+  );
+
+  const openRelationPicker = (mode) => {
+    setRelationMode(mode);
+    setRelationSearch('');
+    setRelationPickerOpen(true);
+  };
+
+  const handleSelectRelatedTask = async (relatedTask) => {
+    if (!relatedTask?.id) return;
+
+    if (relationMode === 'parent') {
+      try {
+        await applyTaskUpdate({ parentId: relatedTask.id });
+        setRelationPickerOpen(false);
+        setRelationSearch('');
+        setFeedbackState({ message: "Parent task updated", tone: "success" });
+      } catch {
+        // handled by applyTaskUpdate
+      }
+      return;
+    }
+
+    void addDependencyMutation.mutate({ targetTaskId: relatedTask.id, type: 'BLOCKS' });
+  };
+
+  const handleClearParent = async () => {
+    try {
+      await applyTaskUpdate({ parentId: null });
+      setFeedbackState({ message: "Parent task removed", tone: "success" });
+    } catch {
+      // handled
+    }
+  };
+
   // Parse risk severity color
   const riskSeverity = getRiskSeverity(risk);
   const getRiskCardStyles = () => {
     if (riskSeverity === 'critical') {
-      return 'bg-rose-50/60 dark:bg-rose-955/20 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900/30';
+      return 'bg-rose-50/60 dark:bg-rose-950/20 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-900/30';
     }
     if (riskSeverity === 'medium') {
-      return 'bg-amber-50/60 dark:bg-amber-955/20 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-900/30';
+      return 'bg-amber-50/60 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-900/30';
     }
-    return 'bg-slate-50 dark:bg-slate-900/40 text-slate-600 dark:text-slate-400 border border-slate-205 dark:border-slate-800';
+    return 'bg-slate-50 dark:bg-slate-900/40 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800';
   };
 
   const getRiskIconColor = () => {
@@ -767,12 +902,12 @@ function TaskDetailsPage() {
 
   return (
     <div
-      className="w-full min-h-screen bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans"
+      className="task-details-page flex min-h-screen w-full flex-col font-sans text-slate-900 dark:text-slate-100 lg:h-screen lg:overflow-hidden"
       dir={isRTL ? "rtl" : "ltr"}
     >
       {/* ═══ TOP HEADER / BREADCRUMB BAR ═══ */}
-      <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-850 shrink-0">
-        <div className={`flex items-center gap-3 text-xs text-slate-550 dark:text-slate-400 font-medium ${isRTL ? "flex-row-reverse" : ""}`}>
+      <div className="task-details-topbar">
+        <div className={`flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 font-medium ${isRTL ? "flex-row-reverse" : ""}`}>
           <button
             onClick={() => navigate(task.boardId ? `/board/${task.boardId}/kanban` : '/dashboard')}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900 transition-all cursor-pointer"
@@ -781,13 +916,13 @@ function TaskDetailsPage() {
             <span>Back to Board</span>
           </button>
           <span className="text-slate-300">|</span>
-          <span className="font-mono bg-slate-50 dark:bg-slate-900 text-slate-655 dark:text-slate-350 px-2 py-0.5 rounded-md font-semibold text-[11px] border border-slate-205 dark:border-slate-800">
+          <span className="font-mono bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded-md font-semibold text-[11px] border border-slate-200 dark:border-slate-800">
             {task.identifier || task.id}
           </span>
           <i className={`fa-solid ${isRTL ? "fa-chevron-left" : "fa-chevron-right"} text-[9px] text-slate-400`}></i>
           <span className="hover:text-primary dark:hover:text-primary-light transition-colors cursor-pointer">{task.board?.name || t("taskDetails.defaults.boardFallback")}</span>
           <i className={`fa-solid ${isRTL ? "fa-chevron-left" : "fa-chevron-right"} text-[9px] text-slate-400`}></i>
-          <span className="text-slate-700 dark:text-slate-450">{task.type || t("taskDetails.defaults.task")}</span>
+          <span className="text-slate-700 dark:text-slate-400">{task.type || t("taskDetails.defaults.task")}</span>
         </div>
 
         {/* Action Dropdown Menu */}
@@ -803,17 +938,17 @@ function TaskDetailsPage() {
           {actionsOpen && (
             <>
               <div className="fixed inset-0 z-40" onClick={() => setActionsOpen(false)}></div>
-              <div className={`absolute mt-2 w-48 bg-white dark:bg-slate-900 border border-slate-205 dark:border-slate-800 rounded-xl shadow-xl z-50 p-1 flex flex-col gap-0.5 animate-enter ${isRTL ? "left-0" : "right-0"}`}>
+              <div className={`absolute top-full mt-1 w-48 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl z-50 p-1 flex flex-col gap-0.5 animate-enter ${isRTL ? "left-0" : "right-0"}`}>
                 <button
                   onClick={() => { setActionsOpen(false); void handleDuplicateTask(); }}
-                  className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-350 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors ${isRTL ? "flex-row-reverse text-right" : "text-left"}`}
+                  className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors ${isRTL ? "flex-row-reverse text-right" : "text-left"}`}
                 >
                   <i className="fa-regular fa-copy w-4 text-slate-400"></i>
                   <span>{t("taskDetails.template.duplicateTask")}</span>
                 </button>
                 <button
                   onClick={() => { setActionsOpen(false); void handleArchiveTask(); }}
-                  className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-350 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors ${isRTL ? "flex-row-reverse text-right" : "text-left"}`}
+                  className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors ${isRTL ? "flex-row-reverse text-right" : "text-left"}`}
                 >
                   <i className="fa-solid fa-box-archive w-4 text-slate-400"></i>
                   <span>{t("taskDetails.template.archiveTask")}</span>
@@ -821,7 +956,7 @@ function TaskDetailsPage() {
                 <div className="border-t border-slate-100 dark:border-slate-800 my-1"></div>
                 <button
                   onClick={() => { setActionsOpen(false); void handleDeleteTask(); }}
-                  className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-rose-600 dark:text-rose-455 hover:bg-rose-50 dark:hover:bg-rose-955/35 transition-colors ${isRTL ? "flex-row-reverse text-right" : "text-left"}`}
+                  className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/35 transition-colors ${isRTL ? "flex-row-reverse text-right" : "text-left"}`}
                 >
                   <i className="fa-solid fa-trash w-4 text-rose-500"></i>
                   <span>{t("taskDetails.actionBar.deleteTask")}</span>
@@ -837,8 +972,8 @@ function TaskDetailsPage() {
         <div className="px-6 py-1 shrink-0 bg-slate-50/50 dark:bg-slate-900/10">
           <div className={`mt-2 rounded-xl border px-3 py-2 text-xs font-bold flex items-center justify-between shadow-xs animate-enter ${
             feedback.tone === 'error'
-              ? 'bg-rose-50 dark:bg-rose-955/20 text-rose-600 dark:text-rose-400 border-rose-100 dark:border-rose-900/30'
-              : 'bg-emerald-50 dark:bg-emerald-955/20 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-900/30'
+              ? 'bg-rose-50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-400 border-rose-100 dark:border-rose-900/30'
+              : 'bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-900/30'
           }`}>
             <span className="flex items-center gap-2">
               <i className={feedback.tone === 'error' ? "fa-solid fa-circle-exclamation text-rose-500" : "fa-solid fa-circle-check text-emerald-500"}></i>
@@ -852,20 +987,20 @@ function TaskDetailsPage() {
       )}
 
       {/* ═══ TWO-COLUMN SPLIT CONTAINER ═══ */}
-      <div className={`flex-1 overflow-hidden flex flex-col lg:flex-row ${isRTL ? "lg:flex-row-reverse" : ""}`}>
+      <div className={`flex-1 overflow-y-auto lg:overflow-hidden flex flex-col lg:flex-row ${isRTL ? "lg:flex-row-reverse" : ""}`}>
         
         {/* ═══ LEFT PANEL (72% width): Title, Status, Progress, Description, Checklist, Attachments, Timeline ═══ */}
-        <div className="flex-1 overflow-y-auto p-6 md:p-8 lg:pr-12 space-y-8 min-w-0 global-scrollbar">
+        <div className="flex-1 lg:overflow-y-auto p-4 md:p-6 lg:pr-8 space-y-6 min-w-0 global-scrollbar">
           
           {/* Title Area (Dominates) */}
-          <div className="space-y-2">
+          <div className="task-details-hero">
             {isEditingTitle ? (
               <div className="flex gap-2 items-center w-full">
                 <input
                   type="text"
                   value={editedTitle}
                   onChange={(e) => setEditedTitle(e.target.value)}
-                  className="text-xl md:text-2xl font-extrabold px-3 py-1 bg-transparent border-0 border-b border-indigo-500 text-slate-900 dark:text-slate-105 flex-1 outline-none focus:ring-0"
+                  className="text-xl md:text-2xl font-extrabold px-3 py-1 bg-transparent border-0 border-b border-indigo-500 text-slate-900 dark:text-slate-100 flex-1 outline-none focus:ring-0"
                   autoFocus
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') void handleSaveTitle();
@@ -880,7 +1015,7 @@ function TaskDetailsPage() {
                 </button>
                 <button
                   onClick={() => setIsEditingTitle(false)}
-                  className="px-3.5 py-1.5 border border-slate-205 dark:border-slate-800 text-slate-600 dark:text-slate-400 text-xs rounded-xl hover:bg-slate-50 dark:hover:bg-slate-900 transition-colors"
+                  className="px-3.5 py-1.5 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 text-xs rounded-xl hover:bg-slate-50 dark:hover:bg-slate-900 transition-colors"
                 >
                   {t("taskDetails.template.cancel")}
                 </button>
@@ -899,15 +1034,9 @@ function TaskDetailsPage() {
             )}
 
             {/* Borderless Metadata Quick Badges Sub-header */}
-            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400 pt-1">
-              {/* Task Type Chip with Emoji */}
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 font-medium">
-                {task.type === 'Bug' && '🐞'}
-                {task.type === 'Feature' && '✨'}
-                {task.type === 'Milestone' && '🎯'}
-                {task.type === 'Research' && '📚'}
-                {task.type === 'Experiment' && '🧪'}
-                {(!task.type || task.type === 'Task') && '📋'}
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2 pt-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              <span className="task-details-meta-chip">
+                <i className={`${getTaskTypeIcon(task.type)} text-[10px]`} aria-hidden="true"></i>
                 {task.type || 'Task'}
               </span>
               <span className="text-slate-300">•</span>
@@ -954,7 +1083,7 @@ function TaskDetailsPage() {
               {task.dueDate && (
                 <>
                   <span className="text-slate-300">•</span>
-                  <span className="flex items-center gap-1.5 text-indigo-500 font-bold">
+                  <span className="flex items-center gap-1.5 font-bold text-sky-600 dark:text-sky-400">
                     <i className="fa-regular fa-calendar-check text-[10px]"></i>
                     Due {new Date(task.dueDate).toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })}
                   </span>
@@ -966,11 +1095,11 @@ function TaskDetailsPage() {
             <div className="pt-3">
               <div className="flex justify-between items-center mb-1.5">
                 <span className="text-xs font-bold text-slate-900 dark:text-slate-100">Task Progress</span>
-                <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400">{overallProgress}%</span>
+                <span className="text-xs font-bold text-sky-600 dark:text-sky-400">{overallProgress}%</span>
               </div>
-              <div className="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden mb-2">
+              <div className="mb-2 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                 <div
-                  className="bg-indigo-500 h-full rounded-full transition-all duration-500"
+                  className="h-full rounded-full bg-gradient-to-r from-sky-500 to-indigo-500 transition-all duration-500"
                   style={{ width: `${overallProgress}%` }}
                 ></div>
               </div>
@@ -993,54 +1122,54 @@ function TaskDetailsPage() {
                   setTimeout(() => commentInputRef.current?.focus(), 100);
                   document.getElementById("activity-section")?.scrollIntoView({ behavior: 'smooth' });
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 hover:bg-indigo-50 dark:hover:bg-indigo-950/20 text-[11px] font-bold rounded-xl text-slate-700 dark:text-slate-300 transition-all cursor-pointer hover:scale-105 active:scale-95 duration-200"
+                className="task-details-action-btn"
               >
-                <i className="fa-regular fa-comment text-indigo-500"></i>
+                <i className="fa-regular fa-comment text-sky-500"></i>
                 Comment
               </button>
               <button
                 onClick={() => setAssigneeOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-sky-300 dark:hover:border-sky-700 hover:bg-sky-50 dark:hover:bg-sky-950/20 text-[11px] font-bold rounded-xl text-slate-700 dark:text-slate-300 transition-all cursor-pointer hover:scale-105 active:scale-95 duration-200"
+                className="task-details-action-btn"
               >
                 <i className="fa-regular fa-user text-sky-500"></i>
                 Assign
               </button>
               <button
                 onClick={() => setStatusOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 text-[11px] font-bold rounded-xl text-slate-700 dark:text-slate-300 transition-all cursor-pointer hover:scale-105 active:scale-95 duration-200"
+                className="task-details-action-btn"
               >
                 <i className="fa-regular fa-circle-check text-emerald-500"></i>
                 Change Status
               </button>
               <button
                 onClick={() => navigate('/ai')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-purple-50 to-indigo-50 dark:from-purple-950/20 dark:to-indigo-950/20 border border-purple-200 dark:border-purple-800 hover:border-purple-400 dark:hover:border-purple-600 text-[11px] font-bold rounded-xl text-slate-700 dark:text-slate-300 transition-all cursor-pointer hover:scale-105 hover:shadow-md active:scale-95 duration-200"
+                className="task-details-action-btn-primary"
               >
-                <i className="fa-solid fa-robot text-purple-500 animate-pulse"></i>
+                <i className="fa-solid fa-robot text-sky-600 dark:text-sky-400"></i>
                 Ask AI
               </button>
             </div>
           </div>
 
           {/* Sticky Section Tabs */}
-          <div className="sticky top-0 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md z-30 flex gap-5 border-b border-slate-100 dark:border-slate-850 pb-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 select-none">
-            <a href="#overview-section" className="hover:text-indigo-650 transition-colors py-1.5 border-b-2 border-transparent hover:border-indigo-500">Overview</a>
-            <a href="#subtasks-section" className="hover:text-indigo-650 transition-colors py-1.5 border-b-2 border-transparent hover:border-indigo-500">Subtasks ({totalSubtasksCount})</a>
-            <a href="#attachments-section" className="hover:text-indigo-650 transition-colors py-1.5 border-b-2 border-transparent hover:border-indigo-500">Attachments ({files.length + driveFiles.length})</a>
-            <a href="#activity-section" className="hover:text-indigo-650 transition-colors py-1.5 border-b-2 border-transparent hover:border-indigo-500">Timeline & Activity</a>
-          </div>
+          <nav className="task-details-tabs" aria-label="Task sections">
+            <a href="#overview-section" className="task-details-tab">Overview</a>
+            <a href="#subtasks-section" className="task-details-tab">Subtasks ({totalSubtasksCount})</a>
+            <a href="#attachments-section" className="task-details-tab">Attachments ({files.length + driveFiles.length})</a>
+            <a href="#activity-section" className="task-details-tab">Timeline & Activity</a>
+          </nav>
 
-          {/* 1. Overview / Notion-like Description Section - NO BORDERS, whitespace based */}
-          <div id="overview-section" className="space-y-4 pt-4">
-            <div className="flex items-center gap-3 mb-2">
-              <span className="text-xs font-bold text-slate-900 dark:text-slate-100">{t("taskDetails.template.description")}</span>
+          {/* 1. Overview / Description Section */}
+          <div id="overview-section" className="task-details-section">
+            <div className="task-details-section-header">
+              <span className="task-details-section-title">{t("taskDetails.template.description")}</span>
               {!isEditingDesc && (
                 <button
                   onClick={() => {
                     setEditedDesc(task.description || '');
                     setIsEditingDesc(true);
                   }}
-                  className="text-[11px] text-indigo-500 hover:underline font-bold cursor-pointer flex items-center gap-1"
+                  className="task-details-link-btn"
                 >
                   <i className="fa-regular fa-pen-to-square"></i>
                   <span>Edit</span>
@@ -1053,7 +1182,7 @@ function TaskDetailsPage() {
                 <textarea
                   value={editedDesc}
                   onChange={(e) => setEditedDesc(e.target.value)}
-                  className="w-full p-0 border-0 border-b border-slate-200 dark:border-slate-800 bg-transparent text-xs outline-none min-h-[120px] focus:ring-0 focus:border-indigo-500 transition-all resize-y text-slate-800 dark:text-slate-105 placeholder-slate-400 font-sans"
+                  className="w-full p-0 border-0 border-b border-slate-200 dark:border-slate-800 bg-transparent text-xs outline-none min-h-[120px] focus:ring-0 focus:border-indigo-500 transition-all resize-y text-slate-800 dark:text-slate-100 placeholder-slate-400 font-sans"
                   placeholder="Configure virtual environments and Docker templates..."
                   autoFocus
                 />
@@ -1066,7 +1195,7 @@ function TaskDetailsPage() {
                   </button>
                   <button
                     onClick={() => setIsEditingDesc(false)}
-                    className="px-3.5 py-1.5 border border-slate-205 dark:border-slate-800 text-slate-550 text-xs rounded-xl hover:bg-slate-50 dark:hover:bg-slate-900 transition-colors cursor-pointer"
+                    className="px-3.5 py-1.5 border border-slate-200 dark:border-slate-800 text-slate-500 text-xs rounded-xl hover:bg-slate-50 dark:hover:bg-slate-900 transition-colors cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -1091,12 +1220,12 @@ function TaskDetailsPage() {
             )}
           </div>
 
-          {/* 2. Subtasks Checklist Section - NO BORDERS, whitespace based */}
-          <div id="subtasks-section" className="space-y-4 pt-6">
-            <div className="flex items-center justify-between">
+          {/* 2. Subtasks Checklist Section */}
+          <div id="subtasks-section" className="task-details-section">
+            <div className="task-details-section-header">
               <div className="flex items-center gap-3">
-                <span className="text-xs font-bold text-slate-900 dark:text-slate-100">{t("taskDetails.template.checklistTitle")}</span>
-                <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                <span className="task-details-section-title">{t("taskDetails.template.checklistTitle")}</span>
+                <span className="task-details-section-count">
                   {completedSubtasksCount}/{totalSubtasksCount}
                 </span>
               </div>
@@ -1104,7 +1233,7 @@ function TaskDetailsPage() {
               {!isAddingSubtask && (
                 <button
                   onClick={() => setIsAddingSubtask(true)}
-                  className="text-[11px] text-indigo-500 hover:underline font-bold cursor-pointer flex items-center gap-1"
+                  className="task-details-link-btn"
                 >
                   <i className="fa-solid fa-plus text-[9px]"></i>
                   <span>Add Subtask</span>
@@ -1123,7 +1252,7 @@ function TaskDetailsPage() {
                     className={`text-xs bg-transparent border-0 border-b border-slate-200 dark:border-slate-800 outline-none flex-1 focus:ring-0 focus:border-indigo-400 transition-all ${isRTL ? "text-right" : "text-left"}`}
                     autoFocus
                   />
-                  <button type="submit" className="px-3.5 py-1 bg-indigo-650 hover:bg-indigo-700 text-white font-bold text-[10px] rounded-xl cursor-pointer transition-colors shadow-xs">Add</button>
+                  <button type="submit" className="px-3.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10px] rounded-xl cursor-pointer transition-colors shadow-xs">Add</button>
                   <button type="button" onClick={() => setIsAddingSubtask(false)} className="px-3.5 py-1 border border-slate-200 dark:border-slate-800 text-slate-400 text-[10px] rounded-xl hover:bg-slate-50 dark:hover:bg-slate-900 cursor-pointer">Cancel</button>
                 </form>
               )}
@@ -1145,7 +1274,7 @@ function TaskDetailsPage() {
                                 <i className="fa-solid fa-check"></i>
                               </div>
                             ) : (
-                              <div className="w-4 h-4 rounded-full border border-slate-350 dark:border-slate-700 bg-white dark:bg-slate-900 group-hover:border-indigo-500 transition-all"></div>
+                              <div className="w-4 h-4 rounded-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 group-hover:border-indigo-500 transition-all"></div>
                             )}
                           </div>
                           <span className={`font-semibold truncate ${isDone ? 'text-slate-400 line-through dark:text-slate-500' : 'text-slate-700 dark:text-slate-200'}`}>
@@ -1153,7 +1282,7 @@ function TaskDetailsPage() {
                           </span>
                         </div>
                         {sub.dueDate && (
-                          <span className="text-[10px] text-slate-400 bg-slate-50 dark:bg-slate-900 px-2 py-0.5 rounded border border-slate-205 dark:border-slate-800 font-semibold shrink-0">
+                          <span className="text-[10px] text-slate-400 bg-slate-50 dark:bg-slate-900 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-800 font-semibold shrink-0">
                             {new Date(sub.dueDate).toLocaleDateString(locale, {month: 'short', day: 'numeric'})}
                           </span>
                         )}
@@ -1163,12 +1292,12 @@ function TaskDetailsPage() {
                 </div>
               ) : (
                 !isAddingSubtask && (
-                  <div className="text-center py-6 px-4 bg-slate-50 dark:bg-slate-900/30 rounded-2xl">
-                    <p className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">No subtasks yet.</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">Break this task into smaller steps.</p>
+                  <div className="task-details-empty">
+                    <p className="mb-1 text-sm font-medium text-slate-700 dark:text-slate-300">No subtasks yet.</p>
+                    <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">Break this task into smaller steps.</p>
                     <button
                       onClick={() => setIsAddingSubtask(true)}
-                      className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                      className="task-details-link-btn"
                     >
                       + Create first subtask
                     </button>
@@ -1178,12 +1307,12 @@ function TaskDetailsPage() {
             </div>
           </div>
 
-          {/* 3. Attachments Gallery Section - NO BORDERS, whitespace based */}
-          <div id="attachments-section" className="space-y-4 pt-6">
-            <div className="flex justify-between items-center relative">
+          {/* 3. Attachments Gallery Section */}
+          <div id="attachments-section" className="task-details-section">
+            <div className="task-details-section-header relative">
               <div className="flex items-center gap-3">
-                <span className="text-xs font-bold text-slate-900 dark:text-slate-100">{t("taskDetails.template.attachments")}</span>
-                <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                <span className="task-details-section-title">{t("taskDetails.template.attachments")}</span>
+                <span className="task-details-section-count">
                   {files.length + driveFiles.length}
                 </span>
               </div>
@@ -1191,7 +1320,7 @@ function TaskDetailsPage() {
               <div className="relative">
                 <button
                   onClick={() => setIsUploadMenuOpen(!isUploadMenuOpen)}
-                  className="text-[11px] text-indigo-505 hover:underline font-bold cursor-pointer flex items-center gap-1"
+                  className="task-details-link-btn"
                 >
                   <span>Attach File</span>
                   <i className="fa-solid fa-chevron-down text-[8px]"></i>
@@ -1206,7 +1335,7 @@ function TaskDetailsPage() {
                           setIsUploadMenuOpen(false);
                           fileInputRef.current?.click();
                         }}
-                        className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-850 flex items-center gap-2.5 cursor-pointer dark:text-slate-205 font-medium"
+                        className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer dark:text-slate-200 font-medium"
                       >
                         <i className="fa-solid fa-arrow-up-from-bracket text-slate-400"></i>
                         <span>Upload from computer</span>
@@ -1216,7 +1345,7 @@ function TaskDetailsPage() {
                           setIsUploadMenuOpen(false);
                           setIsDrivePickerOpen(true);
                         }}
-                        className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-855 flex items-center gap-2.5 cursor-pointer dark:text-slate-205 font-medium"
+                        className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer dark:text-slate-200 font-medium"
                       >
                         <i className="fa-brands fa-google-drive text-emerald-500"></i>
                         <span>Select from Google Drive</span>
@@ -1242,7 +1371,7 @@ function TaskDetailsPage() {
                       const downloadUrl = file.downloadUrl || `${import.meta.env.VITE_API_URL || '/api/v1'}/files/${file.id}/download`;
                       
                       let fileIcon = "fa-regular fa-file text-slate-400";
-                      let cardBorder = "border-slate-100 dark:border-slate-850";
+                      let cardBorder = "border-slate-100 dark:border-slate-800";
                       let iconBg = "bg-slate-50 dark:bg-slate-900";
                       
                       if (file.isDrive) {
@@ -1254,10 +1383,10 @@ function TaskDetailsPage() {
                         iconBg = "bg-indigo-50/40 dark:bg-indigo-950/10";
                       } else if (ext === 'pdf') {
                         fileIcon = "fa-regular fa-file-pdf text-rose-500";
-                        iconBg = "bg-rose-50/40 dark:bg-rose-955/10";
+                        iconBg = "bg-rose-50/40 dark:bg-rose-950/10";
                       } else if (['zip', 'rar', 'tar', 'gz', '7z'].includes(ext)) {
                         fileIcon = "fa-regular fa-file-zipper text-amber-500";
-                        iconBg = "bg-amber-55/30 dark:bg-amber-955/10";
+                        iconBg = "bg-amber-50/30 dark:bg-amber-955/10";
                       } else if (['doc', 'docx', 'txt'].includes(ext)) {
                         fileIcon = "fa-regular fa-file-lines text-sky-500";
                         iconBg = "bg-sky-50/40 dark:bg-sky-950/10";
@@ -1300,7 +1429,7 @@ function TaskDetailsPage() {
                                 void handleDeleteFile(file.id);
                               }
                             }}
-                            className="text-slate-400 hover:text-rose-500 transition-all p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-955/20 shrink-0 cursor-pointer opacity-0 group-hover/file:opacity-100"
+                            className="text-slate-400 hover:text-rose-500 transition-all p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/20 shrink-0 cursor-pointer opacity-0 group-hover/file:opacity-100"
                           >
                             <i className="fa-solid fa-trash-can text-xs"></i>
                           </button>
@@ -1320,24 +1449,24 @@ function TaskDetailsPage() {
             })()}
           </div>
 
-          {/* 4. Chronological Feed Timeline & Comments Section - NO BORDERS, whitespace based */}
-          <div id="activity-section" className="space-y-6 pt-6">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-900 dark:text-slate-100">Timeline & Discussion</span>
-              <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+          {/* 4. Chronological Feed Timeline & Comments Section */}
+          <div id="activity-section" className="task-details-section space-y-6">
+            <div className="task-details-section-header">
+              <span className="task-details-section-title">Timeline & Discussion</span>
+              <span className="task-details-section-count">
                 {timelineEvents.length} items
               </span>
             </div>
 
-            {/* Notion-style Comment input */}
-            <div className="relative border border-slate-200 dark:border-slate-800 rounded-2xl p-2.5 bg-slate-50/50 dark:bg-slate-950/20 shadow-xs focus-within:ring-1 focus-within:ring-indigo-400 focus-within:bg-white dark:focus-within:bg-slate-900 transition-all">
+            {/* Comment input */}
+            <div className="relative rounded-2xl border border-slate-200 bg-slate-50/50 p-2.5 shadow-xs transition-all focus-within:bg-white focus-within:ring-1 focus-within:ring-sky-400 dark:border-slate-800 dark:bg-slate-950/20 dark:focus-within:bg-slate-900">
               <textarea
                 ref={commentInputRef}
                 value={commentText}
                 onChange={(e) => handleCommentTextChange(e.target.value)}
                 onKeyDown={handleCommentKeyDown}
                 onFocus={() => setIsCommentFocused(true)}
-                className={`w-full bg-transparent border-none text-xs outline-none resize-none placeholder-slate-400 dark:placeholder-slate-505 transition-all duration-200 leading-relaxed focus:ring-0 ${
+                className={`w-full bg-transparent border-none text-xs outline-none resize-none placeholder-slate-400 dark:placeholder-slate-500 transition-all duration-200 leading-relaxed focus:ring-0 ${
                   isCommentFocused ? 'min-h-[64px]' : 'min-h-[28px]'
                 }`}
                 placeholder="Reply or post an update..."
@@ -1357,7 +1486,7 @@ function TaskDetailsPage() {
                         className={`flex items-center gap-2 px-3 py-2 cursor-pointer transition-colors ${
                           idx === mentionIndex
                             ? 'bg-indigo-50 dark:bg-indigo-950/30'
-                            : 'hover:bg-slate-50 dark:hover:bg-slate-850'
+                            : 'hover:bg-slate-50 dark:hover:bg-slate-800'
                         }`}
                       >
                         <div className="w-6 h-6 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center shrink-0 overflow-hidden">
@@ -1384,17 +1513,17 @@ function TaskDetailsPage() {
               )}
               
               {isCommentFocused && (
-                <div className="flex justify-between items-center border-t border-slate-100 dark:border-slate-850 pt-2 mt-2 animate-enter shrink-0">
+                <div className="flex justify-between items-center border-t border-slate-100 dark:border-slate-800 pt-2 mt-2 animate-enter shrink-0">
                   <div className="flex gap-1 text-slate-400 text-xs">
-                    <button type="button" className="w-5.5 h-5.5 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-855 hover:text-slate-700 dark:hover:text-slate-350 rounded-md transition-colors" title="Mention"><i className="fa-solid fa-at text-[10px]"></i></button>
-                    <button type="button" className="w-5.5 h-5.5 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-855 hover:text-slate-700 dark:hover:text-slate-350 rounded-md transition-colors" title="Emoji"><i className="fa-regular fa-face-smile text-[10px]"></i></button>
-                    <button type="button" className="w-5.5 h-5.5 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-855 hover:text-slate-700 dark:hover:text-slate-350 rounded-md transition-colors" title="Bold"><i className="fa-solid fa-bold text-[10px]"></i></button>
+                    <button type="button" className="w-5.5 h-5.5 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-300 rounded-md transition-colors" title="Mention"><i className="fa-solid fa-at text-[10px]"></i></button>
+                    <button type="button" className="w-5.5 h-5.5 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-300 rounded-md transition-colors" title="Emoji"><i className="fa-regular fa-face-smile text-[10px]"></i></button>
+                    <button type="button" className="w-5.5 h-5.5 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-300 rounded-md transition-colors" title="Bold"><i className="fa-solid fa-bold text-[10px]"></i></button>
                   </div>
                   <div className="flex gap-2">
                     <button
                       type="button"
                       onClick={() => { setCommentText(''); setIsCommentFocused(false); }}
-                      className="px-2.5 py-1 border border-slate-205 dark:border-slate-800 text-[10px] font-bold rounded-lg text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-900 transition-colors cursor-pointer"
+                      className="px-2.5 py-1 border border-slate-200 dark:border-slate-800 text-[10px] font-bold rounded-lg text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-900 transition-colors cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -1402,7 +1531,7 @@ function TaskDetailsPage() {
                       type="button"
                       onClick={handleAddComment}
                       disabled={!commentText.trim()}
-                      className="px-3 py-1 bg-indigo-655 hover:bg-indigo-700 text-white text-[10px] font-bold rounded-lg disabled:opacity-50 transition-all cursor-pointer shadow-xs"
+                      className="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-bold rounded-lg disabled:opacity-50 transition-all cursor-pointer shadow-xs"
                     >
                       Comment
                     </button>
@@ -1453,7 +1582,7 @@ function TaskDetailsPage() {
                               <span className="text-[10px] text-slate-400 dark:text-slate-500 font-semibold">{event.timeString}</span>
                             </div>
                             <p className="text-slate-700 dark:text-slate-300 leading-relaxed font-medium whitespace-pre-wrap text-[11.5px]">
-                              {event.rawComment.body || event.rawComment.text || event.rawComment.content}
+                              {renderCommentContent(event.rawComment.body || event.rawComment.text || event.rawComment.content)}
                             </p>
 
                             <div className="flex items-center gap-3 text-[10px] font-semibold text-slate-400 dark:text-slate-500 mt-2.5">
@@ -1473,10 +1602,51 @@ function TaskDetailsPage() {
                                 </>
                               )}
                               {/* Emoji Reactions */}
-                              <div className="flex gap-1.5">
-                                <button className="hover:scale-105 transition-transform bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md text-[10px] font-semibold text-slate-600 dark:text-slate-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/20 hover:text-indigo-600">👍 3</button>
-                                <button className="hover:scale-105 transition-transform bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md text-[10px] font-semibold text-slate-600 dark:text-slate-400 hover:bg-rose-50 dark:hover:bg-rose-950/20 hover:text-rose-500">❤️ 1</button>
-                                <button className="hover:scale-105 transition-transform text-slate-400 hover:text-slate-500 px-1">+</button>
+                              <div className="flex gap-1.5 items-center flex-wrap">
+                                {(() => {
+                                  const reactions = event.rawComment.reactions || [];
+                                  const groups = reactions.reduce((acc, r) => {
+                                    acc[r.emoji] = acc[r.emoji] || [];
+                                    acc[r.emoji].push(r);
+                                    return acc;
+                                  }, {});
+
+                                  return Object.entries(groups).map(([emoji, rxList]) => {
+                                    const userReacted = rxList.some(r => r.userId === currentUser?.id);
+                                    return (
+                                      <button
+                                        key={emoji}
+                                        onClick={() => void toggleCommentReactionMutation.mutate({ commentId: event.id, emoji })}
+                                        className={`hover:scale-105 transition-all px-2 py-0.5 rounded-md text-[10px] font-bold flex items-center gap-1.5 cursor-pointer ${
+                                          userReacted
+                                            ? "bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-900/30"
+                                            : "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-400 border border-transparent"
+                                        }`}
+                                      >
+                                        <span>{emoji}</span>
+                                        <span>{rxList.length}</span>
+                                      </button>
+                                    );
+                                  });
+                                })()}
+
+                                {/* Add Reaction button */}
+                                <div className="relative group/reaction">
+                                  <button className="hover:scale-105 transition-transform text-slate-400 hover:text-slate-500 px-1 font-bold text-xs cursor-pointer">
+                                    +
+                                  </button>
+                                  <div className="absolute bottom-full left-0 mb-1 hidden group-hover/reaction:flex bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-1 rounded-xl shadow-lg gap-1.5 z-40 animate-enter">
+                                    {["👍", "❤️", "🔥", "🚀", "👀", "🙌"].map(emoji => (
+                                      <button
+                                        key={emoji}
+                                        onClick={() => void toggleCommentReactionMutation.mutate({ commentId: event.id, emoji })}
+                                        className="hover:scale-110 transition-transform p-1 text-xs rounded hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                                      >
+                                        {emoji}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
                               </div>
                             </div>
                           </div>
@@ -1499,11 +1669,16 @@ function TaskDetailsPage() {
         </div>
 
         {/* ═══ RIGHT PANEL (28% width): Grouped sections with MINIMAL borders ═══ */}
-        <div className={`w-full lg:w-[28%] xl:w-[30%] border-t lg:border-t-0 border-slate-100 dark:border-slate-850 bg-transparent p-6 overflow-y-auto space-y-8 shrink-0 ${isRTL ? "lg:border-r" : "lg:border-l"} global-scrollbar`}>
+        <div className={`task-details-sidebar global-scrollbar ${isRTL ? "lg:border-r" : "lg:border-l"} lg:border-t-0`}>
 
-          {/* Group 1: People - NO BORDER */}
-          <div className="space-y-4">
-            <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">People</h4>
+          {/* Group 1: People */}
+          <div className="task-details-sidebar-card">
+            <h4 className="task-details-sidebar-title">
+              <span className="task-details-sidebar-title-icon" aria-hidden="true">
+                <i className="fa-solid fa-users text-sm"></i>
+              </span>
+              People
+            </h4>
             
             {/* Assignee Selection - Multi-select support */}
             <div className="space-y-2 relative">
@@ -1628,7 +1803,7 @@ function TaskDetailsPage() {
                             className={`flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer text-left ${
                               isSelected
                                 ? 'bg-indigo-50 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-400'
-                                : 'hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-350'
+                                : 'hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
                             }`}
                           >
                             <div className="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
@@ -1662,7 +1837,7 @@ function TaskDetailsPage() {
 
             {/* Watchers */}
             <div className="space-y-1">
-              <span className="text-[10px] font-bold text-slate-455 dark:text-slate-400 block">Watchers</span>
+              <span className="text-[10px] font-bold text-slate-400 dark:text-slate-400 block">Watchers</span>
               <div className="flex flex-wrap gap-1">
                 {task.watchers && task.watchers.length > 0 ? (
                   task.watchers.map((w, idx) => {
@@ -1671,7 +1846,7 @@ function TaskDetailsPage() {
                     return (
                       <div
                         key={idx}
-                        className="inline-flex items-center gap-1 bg-slate-50 dark:bg-slate-900 border border-slate-205 dark:border-slate-800 px-2 py-0.5 rounded-xl text-[10px] font-semibold text-slate-650 dark:text-slate-350 shadow-xs"
+                        className="inline-flex items-center gap-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-2 py-0.5 rounded-xl text-[10px] font-semibold text-slate-600 dark:text-slate-300 shadow-xs"
                         title={name}
                       >
                         <img
@@ -1691,9 +1866,14 @@ function TaskDetailsPage() {
 
           </div>
 
-          {/* Group 2: Schedule - NO BORDER */}
-          <div className="space-y-4">
-            <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">Schedule</h4>
+          {/* Group 2: Schedule */}
+          <div className="task-details-sidebar-card">
+            <h4 className="task-details-sidebar-title">
+              <span className="task-details-sidebar-title-icon" aria-hidden="true">
+                <i className="fa-regular fa-calendar text-sm"></i>
+              </span>
+              Schedule
+            </h4>
             
             {/* Start Date */}
             <div className="flex justify-between items-center text-xs">
@@ -1710,7 +1890,7 @@ function TaskDetailsPage() {
                     // handled
                   }
                 }}
-                className="bg-transparent border-0 text-xs font-bold text-slate-700 dark:text-slate-250 cursor-pointer outline-none p-0 focus:ring-0 text-right w-28"
+                className="bg-transparent border-0 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer outline-none p-0 focus:ring-0 text-right w-28"
               />
             </div>
 
@@ -1729,7 +1909,7 @@ function TaskDetailsPage() {
                     // handled
                   }
                 }}
-                className="bg-transparent border-0 text-xs font-bold text-indigo-505 cursor-pointer outline-none p-0 focus:ring-0 text-right w-28"
+                className="bg-transparent border-0 text-xs font-bold text-indigo-500 cursor-pointer outline-none p-0 focus:ring-0 text-right w-28"
               />
             </div>
 
@@ -1748,7 +1928,7 @@ function TaskDetailsPage() {
                     // handled
                   }
                 }}
-                className="bg-transparent border-0 text-xs font-bold text-slate-700 dark:text-slate-250 outline-none p-0 focus:ring-0 text-right w-16"
+                className="bg-transparent border-0 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none p-0 focus:ring-0 text-right w-16"
               />
             </div>
 
@@ -1757,7 +1937,7 @@ function TaskDetailsPage() {
               <span className="text-slate-500 font-semibold">Logged Hours</span>
               <button
                 onClick={() => setTimeLogOpen(!timeLogOpen)}
-                className="text-xs font-bold text-indigo-550 hover:underline cursor-pointer"
+                className="text-xs font-bold text-indigo-500 hover:underline cursor-pointer"
               >
                 {totalHours}h (Log Time)
               </button>
@@ -1765,7 +1945,7 @@ function TaskDetailsPage() {
 
             {/* Time logging Popover inline overlay form */}
             {timeLogOpen && (
-              <form onSubmit={handleLogTime} className="p-3 bg-slate-50 dark:bg-slate-900 border border-slate-205 dark:border-slate-800 rounded-2xl space-y-2.5 animate-enter">
+              <form onSubmit={handleLogTime} className="p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl space-y-2.5 animate-enter">
                 <div className="space-y-1">
                   <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Hours</span>
                   <input
@@ -1774,7 +1954,7 @@ function TaskDetailsPage() {
                     placeholder="e.g. 1.5"
                     value={logHours}
                     onChange={(e) => setLogHours(e.target.value)}
-                    className="w-full text-xs px-2.5 py-1.5 border border-slate-205 dark:border-slate-800 rounded-lg bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200 outline-none"
+                    className="w-full text-xs px-2.5 py-1.5 border border-slate-200 dark:border-slate-800 rounded-lg bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200 outline-none"
                     required
                     autoFocus
                   />
@@ -1786,14 +1966,14 @@ function TaskDetailsPage() {
                     placeholder="VM configurations..."
                     value={logNote}
                     onChange={(e) => setLogNote(e.target.value)}
-                    className="w-full text-xs px-2.5 py-1.5 border border-slate-205 dark:border-slate-805 rounded-lg bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200 outline-none"
+                    className="w-full text-xs px-2.5 py-1.5 border border-slate-200 dark:border-slate-800 rounded-lg bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200 outline-none"
                   />
                 </div>
                 <div className="flex gap-2 justify-end">
                   <button
                     type="button"
                     onClick={() => setTimeLogOpen(false)}
-                    className="px-2.5 py-1 text-[10px] font-bold text-slate-400 hover:text-slate-655"
+                    className="px-2.5 py-1 text-[10px] font-bold text-slate-400 hover:text-slate-600"
                   >
                     Cancel
                   </button>
@@ -1808,85 +1988,238 @@ function TaskDetailsPage() {
             )}
           </div>
 
-          {/* Group 3: Relations - NO BORDER */}
-          <div className="space-y-4">
-            <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">Relations</h4>
+          {/* Group 3: Relations */}
+          <div className="task-details-sidebar-card relative">
+            <h4 className="task-details-sidebar-title">
+              <span className="task-details-sidebar-title-icon" aria-hidden="true">
+                <i className="fa-solid fa-link text-sm"></i>
+              </span>
+              Relations
+            </h4>
             
             {/* Parent Task Link */}
-            <div className="flex justify-between items-center text-xs">
-              <span className="text-slate-500 font-semibold">Parent Task</span>
-              <span className="font-mono text-[10px] font-bold text-indigo-500 truncate max-w-[150px]">
+            <div className="flex items-center justify-between gap-3 text-xs">
+              <span className="font-semibold text-slate-500">Parent Task</span>
+              <div className={`flex min-w-0 items-center gap-2 ${isRTL ? "flex-row-reverse" : ""}`}>
                 {task.parentId ? (
-                  <button onClick={() => navigate(`/tasks/${task.parentId}`)} className="hover:underline">
-                    {task.parent?.identifier || task.parentId}
-                  </button>
+                  <>
+                    <button
+                      onClick={() => navigate(`/tasks/${task.parentId}`)}
+                      className="truncate font-mono text-[10px] font-bold text-sky-600 hover:underline dark:text-sky-400"
+                    >
+                      {task.parent?.identifier || task.parentId}
+                    </button>
+                    <button
+                      onClick={() => void handleClearParent()}
+                      className="text-[10px] font-bold text-slate-400 transition hover:text-rose-500"
+                      title="Remove parent"
+                      aria-label="Remove parent task"
+                    >
+                      <i className="fa-solid fa-xmark"></i>
+                    </button>
+                  </>
                 ) : (
-                  <span className="text-slate-400 font-normal">None</span>
+                  <span className="text-slate-400">None</span>
                 )}
-              </span>
+                <button
+                  onClick={() => openRelationPicker('parent')}
+                  className="task-details-link-btn shrink-0"
+                >
+                  {task.parentId ? 'Change' : 'Set parent'}
+                </button>
+              </div>
             </div>
 
             {/* Linked Tasks / Dependencies */}
-            <div className="space-y-1.5">
-              <span className="text-[10px] font-bold text-slate-455 block">Dependencies</span>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Dependencies</span>
+                <button
+                  onClick={() => openRelationPicker('dependency')}
+                  className="task-details-link-btn shrink-0"
+                >
+                  <i className="fa-solid fa-plus text-[9px]"></i>
+                  Link task
+                </button>
+              </div>
               {task.dependencies && task.dependencies.length > 0 ? (
                 <div className="space-y-1">
                   {task.dependencies.map((dep) => (
                     <div
                       key={dep.id}
-                      onClick={() => navigate(`/tasks/${dep.dependsOn?.id}`)}
-                      className={`flex items-center justify-between p-2 bg-slate-50/50 dark:bg-slate-900/40 border border-slate-200/50 dark:border-slate-800 rounded-xl text-xs hover:border-slate-350 cursor-pointer ${isRTL ? "flex-row-reverse text-right" : ""}`}
+                      className={`group flex items-center justify-between gap-2 rounded-xl border border-slate-200/50 bg-slate-50/50 p-2 text-xs hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900/40 dark:hover:border-slate-700 ${isRTL ? "flex-row-reverse text-right" : ""}`}
                     >
-                      <div className="flex items-center gap-1.5 truncate">
-                        <span className="text-[9px] font-extrabold tracking-wider bg-rose-50 text-rose-650 px-1 rounded uppercase">
-                          {dep.type || "Requires"}
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/tasks/${dep.dependsOn?.id}`)}
+                        className={`flex min-w-0 flex-1 items-center gap-1.5 truncate text-left ${isRTL ? "flex-row-reverse text-right" : ""}`}
+                      >
+                        <span className="rounded bg-rose-50 px-1 text-[9px] font-extrabold uppercase tracking-wider text-rose-600">
+                          {dep.type || "BLOCKS"}
                         </span>
-                        <span className="font-mono text-[10px] text-slate-400 truncate">{dep.dependsOn?.identifier}</span>
+                        <span className="truncate font-mono text-[10px] text-slate-500">{dep.dependsOn?.identifier}</span>
+                        <span className="truncate text-slate-700 dark:text-slate-300">{dep.dependsOn?.title}</span>
+                      </button>
+                      <div className={`flex shrink-0 items-center gap-1.5 ${isRTL ? "flex-row-reverse" : ""}`}>
+                        <span className={`rounded-full border px-1.5 py-0.5 text-[9px] font-bold ${getStatusBadgeClass(dep.dependsOn?.status)}`}>
+                          {getLocalizedStatusLabel(dep.dependsOn?.status || "TODO", t)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void removeDependencyMutation.mutate(dep.id)}
+                          className="rounded-lg px-1.5 py-1 text-[10px] text-slate-400 opacity-0 transition hover:bg-rose-50 hover:text-rose-500 group-hover:opacity-100 dark:hover:bg-rose-950/20"
+                          title="Remove dependency"
+                          aria-label="Remove dependency"
+                        >
+                          <i className="fa-solid fa-xmark"></i>
+                        </button>
                       </div>
-                      <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold border ${getStatusBadgeClass(dep.dependsOn?.status)}`}>
-                        {getLocalizedStatusLabel(dep.dependsOn?.status || "TODO", t)}
-                      </span>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="py-3">
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">No dependencies.</p>
-                  <p className="text-[10px] text-slate-400 dark:text-slate-500">Link tasks that must be completed before this one starts.</p>
+                <div className="task-details-empty py-4">
+                  <p className="mb-1 text-xs text-slate-500 dark:text-slate-400">No dependencies yet.</p>
+                  <p className="text-[10px] text-slate-400 dark:text-slate-500">Link tasks that must finish before this one can start.</p>
+                  <button
+                    onClick={() => openRelationPicker('dependency')}
+                    className="task-details-link-btn mt-3"
+                  >
+                    + Link first task
+                  </button>
                 </div>
               )}
             </div>
+
+            {relationPickerOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => {
+                    setRelationPickerOpen(false);
+                    setRelationSearch('');
+                  }}
+                />
+                <div className={`task-details-menu ${isRTL ? "left-0 right-auto" : "right-0 left-auto"} top-full mt-2`}>
+                  <div className="border-b border-slate-200 px-3 py-2.5 dark:border-slate-700">
+                    <p className="text-[10px] font-black uppercase tracking-[0.14em] text-slate-400">
+                      {relationMode === 'parent' ? 'Choose parent task' : 'Link blocking task'}
+                    </p>
+                  </div>
+                  <input
+                    type="text"
+                    value={relationSearch}
+                    onChange={(e) => setRelationSearch(e.target.value)}
+                    placeholder="Search tasks in this space..."
+                    className="task-details-menu-search"
+                    autoFocus
+                  />
+                  <div className="task-details-menu-list global-scrollbar">
+                    {relationTasksQuery.isLoading ? (
+                      <div className="task-details-menu-empty">Searching tasks...</div>
+                    ) : relationTaskResults.length > 0 ? (
+                      relationTaskResults.map((relatedTask) => (
+                        <button
+                          key={relatedTask.id}
+                          type="button"
+                          onClick={() => void handleSelectRelatedTask(relatedTask)}
+                          className="task-details-menu-item"
+                        >
+                          <span className="font-mono text-[10px] text-sky-600 dark:text-sky-400">{relatedTask.identifier || relatedTask.id}</span>
+                          <span className="min-w-0 flex-1 truncate">{relatedTask.title}</span>
+                        </button>
+                      ))
+                    ) : (
+                      <div className="task-details-menu-empty">No matching tasks found.</div>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
 
-          {/* Group 4: Workflow - NO BORDER */}
-          <div className="space-y-4 relative">
-            <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">Workflow</h4>
+          {/* Group 4: Workflow */}
+          <div className="task-details-sidebar-card relative">
+            <h4 className="task-details-sidebar-title">
+              <span className="task-details-sidebar-title-icon" aria-hidden="true">
+                <i className="fa-solid fa-diagram-project text-sm"></i>
+              </span>
+              Workflow
+            </h4>
             
             {/* Approvals */}
-            <div className="space-y-1.5">
-              <div className="flex justify-between items-center text-[10px] font-bold text-slate-450 uppercase">
+            <div className="relative space-y-1.5">
+              <div className="flex items-center justify-between gap-3 text-[10px] font-bold uppercase text-slate-400">
                 <span>Task Sign-Offs</span>
-                {spaceMembers.length > 0 && (
-                  <select
-                    onChange={(e) => {
-                      if (e.target.value) {
-                        requestApprovalMutation.mutate(e.target.value);
-                        e.target.value = "";
-                      }
-                    }}
-                    className="bg-transparent border-none text-indigo-500 font-extrabold hover:underline cursor-pointer outline-none text-[9px]"
-                  >
-                    <option value="">+ Request</option>
-                    {spaceMembers.map((member) => {
-                      const id = member.user?.id || member.id;
-                      const name = member.user?.name || member.name || "Member";
-                      return (
-                        <option key={id} value={id}>
-                          {name}
-                        </option>
-                      );
-                    })}
-                  </select>
+                {uniqueSpaceMembers.length > 0 && (
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setApprovalPickerOpen((open) => !open)}
+                      className="task-details-menu-btn"
+                      aria-expanded={approvalPickerOpen}
+                      aria-haspopup="listbox"
+                    >
+                      <i className="fa-solid fa-plus text-[9px]"></i>
+                      Request
+                      <i className={`fa-solid fa-chevron-down text-[8px] transition ${approvalPickerOpen ? "rotate-180" : ""}`}></i>
+                    </button>
+
+                    {approvalPickerOpen && (
+                      <>
+                        <div
+                          className="fixed inset-0 z-40"
+                          onClick={() => {
+                            setApprovalPickerOpen(false);
+                            setApprovalSearch('');
+                          }}
+                        />
+                        <div className={`task-details-menu z-50 ${isRTL ? "left-0 right-auto" : "right-0 left-auto"} top-full mt-2`}>
+                          <input
+                            type="text"
+                            value={approvalSearch}
+                            onChange={(e) => setApprovalSearch(e.target.value)}
+                            placeholder="Search reviewers..."
+                            className="task-details-menu-search"
+                            autoFocus
+                          />
+                          <div className="task-details-menu-list global-scrollbar" role="listbox">
+                            {filteredApprovalMembers.length > 0 ? (
+                              filteredApprovalMembers.map((member) => {
+                                const id = getMemberId(member);
+                                const name = getMemberName(member);
+                                const avatarUrl = resolveAvatarUrl(member.user?.avatarUrl || member.avatarUrl);
+                                return (
+                                  <button
+                                    key={id}
+                                    type="button"
+                                    role="option"
+                                    onClick={() => {
+                                      requestApprovalMutation.mutate(id);
+                                      setApprovalPickerOpen(false);
+                                      setApprovalSearch('');
+                                    }}
+                                    className="task-details-menu-item"
+                                  >
+                                    <div className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                                      {avatarUrl ? (
+                                        <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
+                                      ) : (
+                                        <span className="text-[9px] font-bold text-slate-600 dark:text-slate-400">{getInitials(name)}</span>
+                                      )}
+                                    </div>
+                                    <span className="min-w-0 flex-1 truncate">{name}</span>
+                                  </button>
+                                );
+                              })
+                            ) : (
+                              <div className="task-details-menu-empty">No matching members.</div>
+                            )}
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </div>
                 )}
               </div>
 
@@ -1896,9 +2229,9 @@ function TaskDetailsPage() {
                     const reviewerName = app.reviewer?.name || "Reviewer";
                     const isReviewer = currentUser && app.reviewerId === currentUser.id;
                     return (
-                      <div key={app.id} className="p-2 bg-slate-50/50 dark:bg-slate-900 border border-slate-205 dark:border-slate-800 rounded-xl text-xs flex items-center justify-between">
+                      <div key={app.id} className="p-2 bg-slate-50/50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs flex items-center justify-between">
                         <div>
-                          <span className="font-bold text-slate-700 dark:text-slate-350 block">{reviewerName}</span>
+                          <span className="font-bold text-slate-700 dark:text-slate-300 block">{reviewerName}</span>
                           {isReviewer && app.status === 'PENDING' && (
                             <div className="flex gap-2.5 pt-1.5">
                               <button
@@ -1909,7 +2242,7 @@ function TaskDetailsPage() {
                               </button>
                               <button
                                 onClick={() => resolveApprovalMutation.mutate({ approvalId: app.id, status: 'REJECTED' })}
-                                className="text-[9px] font-extrabold text-rose-605 hover:text-rose-700 cursor-pointer"
+                                className="text-[9px] font-extrabold text-rose-600 hover:text-rose-700 cursor-pointer"
                               >
                                 Reject
                               </button>
@@ -1933,8 +2266,8 @@ function TaskDetailsPage() {
             </div>
 
             {/* Workflow Definitions - Triggerable Workflows */}
-            <div className="space-y-1.5">
-              <div className="flex justify-between items-center text-[10px] font-bold text-slate-450 uppercase">
+            <div className="space-y-1.5 relative">
+              <div className="flex justify-between items-center text-[10px] font-bold text-slate-400 uppercase">
                 <span>Workflows</span>
                 {workflowDefsQuery.data && workflowDefsQuery.data.length > 0 && (
                   <button
@@ -2018,29 +2351,28 @@ function TaskDetailsPage() {
               )}
             </div>
 
-            {/* 🤖 AI Workspace Copilot - Redesigned */}
-            <div className={`p-5 rounded-2xl border ${getRiskCardStyles()} shadow-sm`}>
-              {/* Header with Robot Icon */}
-              <div className="flex items-center gap-2.5 mb-4">
-                <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${riskSeverity === 'critical' ? 'bg-rose-100 dark:bg-rose-950/30' : riskSeverity === 'medium' ? 'bg-amber-100 dark:bg-amber-950/30' : 'bg-indigo-100 dark:bg-indigo-950/30'}`}>
-                  <i className={`fa-solid fa-robot text-sm ${riskSeverity === 'critical' ? 'text-rose-600 dark:text-rose-400' : riskSeverity === 'medium' ? 'text-amber-600 dark:text-amber-400' : 'text-indigo-600 dark:text-indigo-400'}`}></i>
+            {/* AI Workspace Copilot */}
+            <div className={`task-details-sidebar-card ${getRiskCardStyles()}`}>
+              <div className="mb-4 flex items-center gap-2.5">
+                <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${riskSeverity === 'critical' ? 'bg-rose-100 dark:bg-rose-950/30' : riskSeverity === 'medium' ? 'bg-amber-100 dark:bg-amber-950/30' : 'bg-sky-100 dark:bg-sky-950/30'}`}>
+                  <i className={`fa-solid fa-robot text-sm ${riskSeverity === 'critical' ? 'text-rose-600 dark:text-rose-400' : riskSeverity === 'medium' ? 'text-amber-600 dark:text-amber-400' : 'text-sky-600 dark:text-sky-400'}`}></i>
                 </div>
                 <div>
-                  <h3 className="text-sm font-extrabold text-slate-800 dark:text-slate-100">🤖 AI Workspace Copilot</h3>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">Task Intelligence & Recommendations</p>
+                  <h3 className="text-sm font-extrabold text-slate-800 dark:text-slate-100">AI Workspace Copilot</h3>
+                  <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Task intelligence and recommendations</p>
                 </div>
               </div>
 
               {/* Task Health Status */}
-              <div className="mb-4 pb-4 border-b border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Task Health</span>
-                  <div className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+              <div className="mb-4 border-b border-slate-100 pb-4 dark:border-slate-800">
+                <div className="mb-2 flex items-center gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Task Health</span>
+                  <div className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                     riskSeverity === 'critical' ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/30 dark:text-rose-400' :
                     riskSeverity === 'medium' ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400' :
                     'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400'
                   }`}>
-                    {riskSeverity === 'critical' ? '⚠️ Needs Attention' : riskSeverity === 'medium' ? '⚡ Review Recommended' : '✨ Healthy'}
+                    {riskSeverity === 'critical' ? 'Needs attention' : riskSeverity === 'medium' ? 'Review recommended' : 'Healthy'}
                   </div>
                 </div>
 
@@ -2075,27 +2407,27 @@ function TaskDetailsPage() {
                 <div className="space-y-2">
                   <button
                     onClick={handleCreateChecklist}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 rounded-xl text-[11px] font-semibold text-slate-700 dark:text-slate-300 transition-all hover:bg-indigo-50 dark:hover:bg-indigo-950/20 text-left group"
+                    className="group flex w-full items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-[11px] font-semibold text-slate-700 transition hover:border-sky-300 hover:bg-sky-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-sky-700 dark:hover:bg-sky-950/20"
                   >
-                    <i className="fa-solid fa-list-check text-indigo-500 group-hover:scale-110 transition-transform"></i>
+                    <i className="fa-solid fa-list-check text-sky-500"></i>
                     <span>Generate setup checklist</span>
-                    <i className="fa-solid fa-chevron-right text-[8px] text-slate-400 ml-auto"></i>
+                    <i className="fa-solid fa-chevron-right ml-auto text-[8px] text-slate-400"></i>
                   </button>
                   <button
                     onClick={handleExtendDeadline}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 rounded-xl text-[11px] font-semibold text-slate-700 dark:text-slate-300 transition-all hover:bg-indigo-50 dark:hover:bg-indigo-950/20 text-left group"
+                    className="group flex w-full items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-[11px] font-semibold text-slate-700 transition hover:border-sky-300 hover:bg-sky-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-sky-700 dark:hover:bg-sky-950/20"
                   >
-                    <i className="fa-regular fa-clock text-sky-500 group-hover:scale-110 transition-transform"></i>
+                    <i className="fa-regular fa-clock text-sky-500"></i>
                     <span>Extend deadline by 2 days</span>
-                    <i className="fa-solid fa-chevron-right text-[8px] text-slate-400 ml-auto"></i>
+                    <i className="fa-solid fa-chevron-right ml-auto text-[8px] text-slate-400"></i>
                   </button>
                   <button
                     onClick={handleAssignBackupTA}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 rounded-xl text-[11px] font-semibold text-slate-700 dark:text-slate-300 transition-all hover:bg-indigo-50 dark:hover:bg-indigo-950/20 text-left group"
+                    className="group flex w-full items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-left text-[11px] font-semibold text-slate-700 transition hover:border-sky-300 hover:bg-sky-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-sky-700 dark:hover:bg-sky-950/20"
                   >
-                    <i className="fa-regular fa-user text-purple-500 group-hover:scale-110 transition-transform"></i>
+                    <i className="fa-regular fa-user text-indigo-500"></i>
                     <span>Assign backup member</span>
-                    <i className="fa-solid fa-chevron-right text-[8px] text-slate-400 ml-auto"></i>
+                    <i className="fa-solid fa-chevron-right ml-auto text-[8px] text-slate-400"></i>
                   </button>
                 </div>
               </div>
@@ -2110,7 +2442,7 @@ function TaskDetailsPage() {
       {/* Google Drive Picker Modal */}
       {isDrivePickerOpen && (
         <div className="fixed inset-0 bg-slate-950/40 dark:bg-slate-950/70 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-in fade-in zoom-in-98 duration-200">
-          <div className="bg-white dark:bg-slate-900 border border-slate-205 dark:border-slate-800 rounded-3xl w-full max-w-md shadow-2xl flex flex-col max-h-[80vh] overflow-hidden">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-md shadow-2xl flex flex-col max-h-[80vh] overflow-hidden">
             {/* Modal Header */}
             <div className="flex justify-between items-center p-5 border-b border-slate-100 dark:border-slate-800 shrink-0">
               <div className="flex items-center gap-2.5">
@@ -2131,8 +2463,8 @@ function TaskDetailsPage() {
             {/* Modal Content */}
             <div className="p-5 overflow-y-auto flex-1 min-h-0 space-y-4 global-scrollbar">
               {!googleDriveConnected ? (
-                <div className="text-center py-8 px-4 bg-slate-50 dark:bg-slate-955/25 border border-dashed border-slate-200 dark:border-slate-805 rounded-2xl space-y-4">
-                  <i className="fa-brands fa-google-drive text-slate-350 dark:text-slate-700 text-4xl block animate-bounce" />
+                <div className="text-center py-8 px-4 bg-slate-50 dark:bg-slate-950/25 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl space-y-4">
+                  <i className="fa-brands fa-google-drive text-slate-300 dark:text-slate-700 text-4xl block animate-bounce" />
                   <div className="space-y-1">
                     <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">Google Drive not connected</p>
                     <p className="text-[11px] text-slate-400">Connect your Google account in Settings to attach files.</p>
@@ -2176,7 +2508,7 @@ function TaskDetailsPage() {
                       driveFilesQuery.data.map((file) => (
                         <div
                           key={file.id}
-                          className="flex items-center justify-between p-2.5 bg-slate-50/50 dark:bg-slate-955/10 border border-slate-100 dark:border-slate-800/40 hover:border-slate-300 dark:hover:border-slate-700 rounded-2xl hover:shadow-xs transition-all group"
+                          className="flex items-center justify-between p-2.5 bg-slate-50/50 dark:bg-slate-950/10 border border-slate-100 dark:border-slate-800/40 hover:border-slate-300 dark:hover:border-slate-700 rounded-2xl hover:shadow-xs transition-all group"
                         >
                           <div className="flex items-center gap-2.5 truncate min-w-0 pr-2">
                             {file.iconLink ? (
@@ -2184,7 +2516,7 @@ function TaskDetailsPage() {
                             ) : (
                               <i className="fa-solid fa-file text-slate-400 shrink-0 text-sm"></i>
                             )}
-                            <span className="text-xs font-bold text-slate-755 dark:text-slate-200 truncate">{file.name}</span>
+                            <span className="text-xs font-bold text-slate-700 dark:text-slate-200 truncate">{file.name}</span>
                           </div>
                           
                           <button

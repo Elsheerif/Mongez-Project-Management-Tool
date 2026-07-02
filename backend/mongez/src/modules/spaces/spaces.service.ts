@@ -186,6 +186,27 @@ export class SpacesService {
     return this.invitationRepo.delete(inviteId);
   }
 
+  async getInvitationDetails(token: string) {
+    const invitation = await this.invitationRepo.findByToken(token);
+    if (!invitation) throw new NotFoundException('Invitation not found');
+    if (invitation.accepted) throw new ConflictException('Invitation already accepted');
+    if (invitation.expiresAt < new Date()) {
+      throw new ConflictException('Invitation has expired');
+    }
+
+    const space = await this.prisma.space.findUnique({
+      where: { id: invitation.spaceId },
+      select: { name: true },
+    });
+
+    return {
+      email: invitation.email,
+      role: invitation.role,
+      expiresAt: invitation.expiresAt,
+      spaceName: space?.name || 'Mongez Workspace',
+    };
+  }
+
   async acceptInvitation(token: string, userId: string) {
     const invitation = await this.invitationRepo.findByToken(token);
 

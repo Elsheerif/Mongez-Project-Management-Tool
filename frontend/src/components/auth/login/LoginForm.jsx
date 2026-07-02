@@ -8,6 +8,7 @@ import PasswordInput from "../shared/PasswordInput";
 import authService from "../../../services/api/authService";
 import { NavLink } from "react-router";
 import { useLocaleDirection } from "../../../hooks/useLocaleDirection";
+import { resolveAuthError } from "../../../utils/authErrorMessage";
 
 
 const LoginForm = () => {
@@ -15,6 +16,8 @@ const LoginForm = () => {
   const { isRTL } = useLocaleDirection();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [twoFactorCode, setTwoFactorCode] = useState("");
+  const [twoFactorRequired, setTwoFactorRequired] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
@@ -50,26 +53,39 @@ const LoginForm = () => {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    setTouched({ email: true, password: true });
+    setTouched({ email: true, password: true, twoFactorCode: twoFactorRequired });
 
     if (!validate()) return;
+    if (twoFactorRequired && !/^\d{6}$/.test(twoFactorCode.trim())) {
+      setErrors((prev) => ({ ...prev, twoFactorCode: t("authUi.twoFactorCodeRequired") }));
+      return;
+    }
 
     setLoading(true);
     setErrors((prev) => ({ ...prev, submit: "" }));
 
     try {
-      await authService.login({ email, password });
+      await authService.login({
+        email,
+        password,
+        ...(twoFactorRequired ? { twoFactorCode: twoFactorCode.trim() } : {}),
+      });
       window.location.href = "/spaces";
     } catch (error) {
-      const message =
-      error.response?.data?.message ||
-      error.response?.data?.error ||
-      error.message || "Something went wrong";
-      
+      if (error.response?.status === 428 || error.response?.data?.twoFactorRequired) {
+        setTwoFactorRequired(true);
+        setErrors((prev) => ({
+          ...prev,
+          submit: resolveAuthError(error, t, "login"),
+        }));
+        return;
+      }
+
       setErrors((prev) => ({
-        ...prev, submit: Array.isArray(message) ? message.join(", ") : message,}));
-    
-    }finally {
+        ...prev,
+        submit: resolveAuthError(error, t, "login"),
+      }));
+    } finally {
       setLoading(false);
     }
   };
@@ -98,6 +114,21 @@ const LoginForm = () => {
         success={touched.password && !errors.password && Boolean(password)}
         placeholder={t("authUi.passwordPlaceholder")}
       />
+
+      {twoFactorRequired ? (
+        <AuthInput
+          label={t("authUi.twoFactorCodeLabel")}
+          type="text"
+          id="two-factor-code-input"
+          value={twoFactorCode}
+          onChange={(e) => setTwoFactorCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          onBlur={() => setTouched((prev) => ({ ...prev, twoFactorCode: true }))}
+          icon={FaEnvelope}
+          error={touched.twoFactorCode ? errors.twoFactorCode : ""}
+          success={touched.twoFactorCode && /^\d{6}$/.test(twoFactorCode)}
+          placeholder={t("authUi.twoFactorCodePlaceholder")}
+        />
+      ) : null}
 
       <div className={`flex items-center justify-between gap-3 text-[13px] ${isRTL ? "flex-row-reverse" : ""}`}>
         <label

@@ -93,6 +93,16 @@ export const cancelInvitation = async (spaceId, inviteId) => {
   await apiClient.delete(`/spaces/${spaceId}/invitations/${inviteId}`);
 };
 
+export const getInvitationDetails = async (token) => {
+  const { data } = await apiClient.get(`/invitations/details?token=${encodeURIComponent(token)}`);
+  return data;
+};
+
+export const acceptInvitation = async (token) => {
+  const { data } = await apiClient.get(`/invitations/accept?token=${encodeURIComponent(token)}`);
+  return data;
+};
+
 const membersService = {
   getMembers,
   updateMemberRole,
@@ -100,6 +110,8 @@ const membersService = {
   inviteMember,
   getPendingInvitations,
   cancelInvitation,
+  getInvitationDetails,
+  acceptInvitation,
 };
 
 export default membersService;

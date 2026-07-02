@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import SettingsSidebar from "../settings/sections/SettingsSidebar";
 import { useTranslation } from "react-i18next";
 import NotificationsHeader from "../../components/notifications/NotificationsHeader";
 import NotificationChannelsCard from "../../components/notifications/NotificationChannelsCard";
@@ -83,66 +82,60 @@ const NotificationsPage = ({ setPath }) => {
     const { t } = useTranslation();
 
     return (
-        <div className="flex flex-1 overflow-hidden" dir={dir}>
-            <SettingsSidebar activeId="notifications" />
-
-            <main className={`flex-1 overflow-y-auto bg-slate-50 dark:bg-slate-900 ${isRTL ? "text-right" : "text-left"}`} aria-label={t("notificationsPage.aria", { defaultValue: "Notification settings" })}>
-                <div className="mx-auto max-w-6xl px-6 py-6 space-y-6">
-                    {isLoading ? (
-                        <NotificationSkeleton />
-                    ) : error ? (
-                        <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-red-600">
-                            {t("notificationsPage.loadFailed")}
-                        </div>
-                    ) : (
-                        <>
-                            <NotificationsHeader />
-
-                            <NotificationChannelsCard
-                                settings={settingsData?.channels ?? []}
-                                onToggle={handleToggleChannel}
-                                loading={false}
-                            />
-
-                            <QuietHoursCard
-                                settings={
-                                    settingsData?.quietHours ?? {
-                                        enabled: false,
-                                        startTime: "22:00",
-                                        endTime: "07:00",
-                                        weekendNotifications: false,
-                                    }
-                                }
-                                loading={false}
-                                onToggleQuietHours={
-                                    handleToggleQuietHours
-                                }
-                                onChangeStartTime={
-                                    handleChangeStartTime
-                                }
-                                onChangeEndTime={
-                                    handleChangeEndTime
-                                }
-                                onToggleWeekend={
-                                    handleToggleWeekend
-                                }
-                            />
-
-                            <div className="pt-4 border-t border-slate-150 dark:border-slate-800">
-                                <h3 className="text-md font-black tracking-tight text-slate-800 dark:text-slate-100 mb-4 uppercase text-xs tracking-widest text-slate-400">
-                                    {t("notificationsPage.deliveryChannelsLinking", { defaultValue: "Delivery Channels Linking" })}
-                                </h3>
-                                <MessagingLinkingCard
-                                    spaceId={activeSpaceId}
-                                    telegramStatus={statusesQuery.data?.telegram}
-                                    whatsappStatus={statusesQuery.data?.whatsapp}
-                                    onRefetch={() => statusesQuery.refetch()}
-                                />
-                            </div>
-                        </>
-                    )}
+        <div className={`mx-auto max-w-6xl px-6 py-6 space-y-6 animate-fadeIn ${isRTL ? "text-right" : "text-left"}`}>
+            {isLoading ? (
+                <NotificationSkeleton />
+            ) : error ? (
+                <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-red-600">
+                    {t("notificationsPage.loadFailed")}
                 </div>
-            </main>
+            ) : (
+                <>
+                    <NotificationsHeader />
+
+                    <NotificationChannelsCard
+                        settings={settingsData?.channels ?? []}
+                        onToggle={handleToggleChannel}
+                        loading={false}
+                    />
+
+                    <QuietHoursCard
+                        settings={
+                            settingsData?.quietHours ?? {
+                                enabled: false,
+                                startTime: "22:00",
+                                endTime: "07:00",
+                                weekendNotifications: false,
+                            }
+                        }
+                        loading={false}
+                        onToggleQuietHours={
+                            handleToggleQuietHours
+                        }
+                        onChangeStartTime={
+                            handleChangeStartTime
+                        }
+                        onChangeEndTime={
+                            handleChangeEndTime
+                        }
+                        onToggleWeekend={
+                            handleToggleWeekend
+                        }
+                    />
+
+                    <section className="pt-4 border-t border-slate-200 dark:border-slate-800" aria-labelledby="delivery-channel-linking-title">
+                        <h2 id="delivery-channel-linking-title" className="mb-4 text-xs font-black uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
+                            {t("notificationsPage.deliveryChannelsLinking", { defaultValue: "Delivery Channels Linking" })}
+                        </h2>
+                        <MessagingLinkingCard
+                            spaceId={activeSpaceId}
+                            telegramStatus={statusesQuery.data?.telegram}
+                            whatsappStatus={statusesQuery.data?.whatsapp}
+                            onRefetch={() => statusesQuery.refetch()}
+                        />
+                    </section>
+                </>
+            )}
         </div>
     );
 };

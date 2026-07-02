@@ -5,6 +5,7 @@ import { TasksModule } from '../tasks/tasks.module';
 import { WorkflowModule } from '../workflow/workflow.module';
 import { WhatsAppModule } from '../whatsapp/whatsapp.module';
 import { TelegramModule } from '../telegram/telegram.module';
+import { AIModule } from '../ai/ai.module';
 
 // Robust Messaging Services (from commands, approvals, analytics, notifications)
 import { MessagingIntentService } from './commands/messaging-intent.service';
@@ -33,6 +34,7 @@ import { NotificationPreferenceService } from './notifications/notification-pref
     forwardRef(() => WorkflowModule),
     forwardRef(() => WhatsAppModule),
     forwardRef(() => TelegramModule),
+    forwardRef(() => AIModule),
     BullModule.registerQueue({ name: QUEUE_NAMES.WHATSAPP }),
     BullModule.registerQueue({ name: QUEUE_NAMES.TELEGRAM }),
   ],

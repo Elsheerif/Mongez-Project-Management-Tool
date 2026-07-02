@@ -13,6 +13,7 @@ import { MoveTaskDto } from './dto/move-task.dto';
 import { FilterTasksDto } from './dto/filter-tasks.dto';
 import { CreateCommentDto, UpdateCommentDto } from './dto/comment.dto';
 import { LogTimeDto } from './dto/log-time.dto';
+import { AddDependencyDto } from './dto/add-dependency.dto';
 import { PaginationDto, paginate } from '../../shared/dto/pagination.dto';
 
 @ApiTags('Tasks')
@@ -113,6 +114,17 @@ export class TasksController {
     await this.tasksService.deleteComment(commentId, req.user.userId);
   }
 
+  @Post('tasks/:id/comments/:commentId/reactions')
+  @UseGuards(TaskAccessGuard)
+  @ApiOperation({ summary: 'Toggle comment reaction' })
+  async toggleCommentReaction(
+    @Req() req: any,
+    @Param('commentId') commentId: string,
+    @Body('emoji') emoji: string,
+  ) {
+    return this.tasksService.toggleCommentReaction(commentId, req.user.userId, emoji);
+  }
+
   @Post('tasks/:id/time-logs')
   @UseGuards(TaskAccessGuard)
   @ApiOperation({ summary: 'Log time' })
@@ -125,5 +137,24 @@ export class TasksController {
   @ApiOperation({ summary: 'Get time logs' })
   async getTimeLogs(@Param('id') id: string) {
     return this.tasksService.getTimeLogs(id);
+  }
+
+  @Post('tasks/:id/dependencies')
+  @UseGuards(TaskAccessGuard)
+  @ApiOperation({ summary: 'Link a blocking or related task' })
+  async addDependency(@Req() req: any, @Param('id') id: string, @Body() dto: AddDependencyDto) {
+    return this.tasksService.addDependency(id, dto, req.taskSpaceId);
+  }
+
+  @Delete('tasks/:id/dependencies/:dependencyId')
+  @UseGuards(TaskAccessGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Remove a task dependency' })
+  async removeDependency(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Param('dependencyId') dependencyId: string,
+  ): Promise<void> {
+    await this.tasksService.removeDependency(id, dependencyId, req.taskSpaceId);
   }
 }

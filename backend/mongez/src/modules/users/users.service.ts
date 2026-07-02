@@ -186,6 +186,8 @@ export class UsersService {
         weekStart: 'MON',
         calendarType: 'GREGORIAN',
         holidayCountry: 'EG',
+        sessionTimeout: '30',
+        persistentLogin: true,
         updatedAt: new Date(),
       };
 
@@ -197,6 +199,33 @@ export class UsersService {
     const pref = await this.userRepo.updatePreferences(userId, dto);
     await this.cache.invalidateEntity(this.CACHE_PREFIX, userId);
     return pref;
+  }
+
+  async getSessionSettings(userId: string) {
+    const pref = await this.getPreferences(userId);
+    return {
+      sessionTimeout: pref.sessionTimeout ?? '30',
+      persistentLogin: pref.persistentLogin ?? true,
+    };
+  }
+
+  async updateSessionSettings(userId: string, dto: { sessionTimeout?: string; persistentLogin?: boolean }) {
+    const allowedTimeouts = new Set(['15', '30', '60', '240', '1440', 'never']);
+    const sessionTimeout = String(dto.sessionTimeout ?? '30');
+    if (!allowedTimeouts.has(sessionTimeout)) {
+      throw new BadRequestException('Invalid session timeout value');
+    }
+
+    const pref = await this.userRepo.updateSessionSettings(userId, {
+      sessionTimeout,
+      persistentLogin: dto.persistentLogin ?? true,
+    });
+    await this.cache.invalidateEntity(this.CACHE_PREFIX, userId);
+
+    return {
+      sessionTimeout: pref.sessionTimeout,
+      persistentLogin: pref.persistentLogin,
+    };
   }
 
   private async withPublicAvatarUrl<T extends { avatarUrl?: string | null }>(user: T): Promise<T> {

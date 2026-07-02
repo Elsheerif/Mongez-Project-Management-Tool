@@ -61,7 +61,6 @@ const SessionRow = ({ session, onTerminate, disabled }) => {
                         onClick={() => onTerminate(id)}
                         disabled={disabled}
                         className="btn btn-outline"
-                        style={{ fontSize: 11, padding: "4px 10px" }}
                     >
                         {t("securityPage.sessions.signOut")}
                     </button>

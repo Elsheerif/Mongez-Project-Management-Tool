@@ -26,7 +26,8 @@ export class EmailChannel implements NotificationChannel, OnModuleInit {
       const port = this.configService.get<number>('SMTP_PORT') || (process.env.SMTP_PORT ? Number(process.env.SMTP_PORT) : undefined);
       const user = this.configService.get<string>('SMTP_USER') || process.env.SMTP_USER;
       const pass = this.configService.get<string>('SMTP_PASS') || process.env.SMTP_PASS;
-      const secure = this.configService.get<boolean>('SMTP_SECURE') || process.env.SMTP_SECURE === 'true';
+      const rawSecure = this.configService.get<string | boolean>('SMTP_SECURE') ?? process.env.SMTP_SECURE;
+      const secure = rawSecure === true || rawSecure === 'true';
 
       if (host && user && pass) {
         this.logger.log(`Initializing Production SMTP Transporter for ${host}:${port || 587}`);
@@ -134,6 +135,71 @@ export class EmailChannel implements NotificationChannel, OnModuleInit {
       return true;
     } catch (error) {
       this.logger.error(`Failed to send email direct to user ${userId} for event ${eventId}`, error);
+      return false;
+    }
+  }
+
+  /**
+   * Send a workspace invitation email with an accept link.
+   * Consumed by the EMAILS queue for `{ type: 'invitation' }` jobs.
+   */
+  async sendInvitationEmail(to: string, token: string, spaceId?: string): Promise<boolean> {
+    if (!this.transporter) {
+      this.logger.warn('Email transporter not initialized, skipping invitation send.');
+      return false;
+    }
+
+    let spaceName = 'a Mongez workspace';
+    if (spaceId) {
+      const space = await this.prisma.space
+        .findUnique({ where: { id: spaceId }, select: { name: true } })
+        .catch(() => null);
+      if (space?.name) {
+        spaceName = space.name;
+      }
+    }
+
+    const frontendUrl = (
+      this.configService.get<string>('FRONTEND_URL') ||
+      process.env.FRONTEND_URL ||
+      'http://localhost:5173'
+    ).replace(/\/$/, '');
+    const acceptUrl = `${frontendUrl}/invitation?token=${encodeURIComponent(token)}`;
+
+    try {
+      const from =
+        this.configService.get<string>('SMTP_FROM') ||
+        process.env.SMTP_FROM ||
+        '"Mongez Platform" <noreply@mongez.com>';
+
+      const safeSpace = escapeHtml(spaceName);
+
+      const info = await this.transporter.sendMail({
+        from,
+        to,
+        subject: `You've been invited to join ${spaceName} on Mongez`,
+        text: `You've been invited to join ${spaceName} on Mongez.\n\nAccept your invitation: ${acceptUrl}\n\nThis invitation link will expire in 7 days.`,
+        html: `
+          <div style="font-family: sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
+            <h2 style="color: #4a90e2;">You're invited to Mongez</h2>
+            <p>You've been invited to join <strong>${safeSpace}</strong>.</p>
+            <p style="margin: 24px 0;">
+              <a href="${acceptUrl}" style="background:#00a8e8;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;">Accept invitation</a>
+            </p>
+            <p style="color:#888;font-size:12px;">Or paste this link into your browser:<br/>${acceptUrl}</p>
+            <hr style="border: none; border-top: 1px solid #eee;" />
+            <small style="color: #888;">This invitation will expire in 7 days.</small>
+          </div>
+        `,
+      });
+
+      this.logger.log(`Invitation email dispatched to ${to}! ID: ${info.messageId}`);
+      if (info.messageId.includes('ethereal')) {
+        this.logger.log(`🔍 Preview: ${nodemailer.getTestMessageUrl(info)}`);
+      }
+      return true;
+    } catch (error) {
+      this.logger.error(`Failed to send invitation email to ${to}`, error);
       return false;
     }
   }

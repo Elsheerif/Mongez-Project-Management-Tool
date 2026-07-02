@@ -76,6 +76,7 @@ const SessionManagementCard = () => {
                 <select 
                 value={sessionTimeout}
                 onChange={(e) => setSessionTimeout(e.target.value)}
+                aria-label={t("securityPage.sessionManagement.timeout")}
                 className="time-select">
                     <option value="15">{t("securityPage.sessionManagement.minutes15")}</option>
                     <option value="30">{t("securityPage.sessionManagement.minutes30")}</option>
@@ -96,6 +97,7 @@ const SessionManagementCard = () => {
                     <input
                         type="checkbox"
                         checked={persistentLogin}
+                        aria-label={t("securityPage.sessionManagement.persistentLogin")}
                         onChange={(e) => setPersistentLogin(e.target.checked)}
                     />
                     <span className="toggle-slider"></span>

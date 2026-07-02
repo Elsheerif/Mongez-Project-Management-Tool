@@ -9,6 +9,7 @@ import {
   useResetTokenVerificationQuery,
 } from "../../hooks/useAuthQueries";
 import { useLocaleDirection } from "../../hooks/useLocaleDirection";
+import { resolveAuthError } from "../../utils/authErrorMessage";
 
 function readSearchToken(paramName) {
   try {
@@ -134,7 +135,7 @@ export default function ResetPasswordPage() {
       const result = await forgotPasswordMutation.mutateAsync(trimmedEmail);
       setSuccess(result.message || t("resetPassword.success.requestSent"));
     } catch (requestError) {
-      setError(requestError.message || t("resetPassword.errors.sendFailed"));
+      setError(resolveAuthError(requestError, t, "forgotPassword"));
     }
   };
 
@@ -159,13 +160,15 @@ export default function ResetPasswordPage() {
       setPassword("");
       setConfirmPassword("");
     } catch (resetError) {
-      setError(resetError.message || t("resetPassword.errors.resetFailed"));
+      setError(resolveAuthError(resetError, t, "resetPassword"));
     }
   };
 
   const canSubmitRequest = !submitting && isValidEmail(trimmedEmail);
   const canSubmitReset = tokenValid && !tokenChecking && password && confirmPassword && passwordIssues.length === 0;
-  const displayError = error || (tokenVerificationQuery.isError ? tokenVerificationQuery.error?.message || t("resetPassword.errors.invalidLink") : "");
+  const displayError = error || (tokenVerificationQuery.isError
+    ? resolveAuthError(tokenVerificationQuery.error, t, "resetPassword")
+    : "");
 
   return (
     <div className="auth-page" dir={isRTL ? "rtl" : "ltr"}>

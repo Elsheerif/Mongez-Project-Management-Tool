@@ -3,6 +3,13 @@ import { useTranslation } from "react-i18next";
 import { NavLink } from "react-router";
 import { useLocaleDirection } from "../../hooks/useLocaleDirection";
 
+function resolveNavIconClass(icon) {
+  if (!icon) return "fa-solid fa-circle-question";
+  if (/^fa-(solid|regular|brands|light|thin|duotone)\s/.test(icon)) return icon;
+  if (icon.startsWith("fa-regular")) return icon;
+  return `fa-solid ${icon}`;
+}
+
 const NavItem = ({ href, icon, iconColor, label, badge, kbd, aiBadge, active, disabled, onClick }) => {
   const { t } = useTranslation();
   const { isRTL } = useLocaleDirection();
@@ -19,7 +26,7 @@ const NavItem = ({ href, icon, iconColor, label, badge, kbd, aiBadge, active, di
   const content = (
     <>
       <span className="flex w-5 justify-center text-[13px]" style={iconColor ? { color: iconColor } : {}}>
-        <i className={`${icon?.startsWith("fa-regular") ? "" : "fa-solid"} ${icon}`} />
+        <i className={resolveNavIconClass(icon)} aria-hidden="true" />
       </span>
       <span>{t(label)}</span>
       {badge ? <Badge variant={badge.variant} className={trailingClass}>{badge.label}</Badge> : null}

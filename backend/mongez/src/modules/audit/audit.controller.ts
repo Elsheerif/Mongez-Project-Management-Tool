@@ -37,14 +37,25 @@ export class AuditController {
     @Req() req: any,
     @Query('action') action?: string,
     @Query('entityType') entityType?: string,
+    @Query('dateRange') dateRange?: string,
+    @Query('search') search?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
+    @Query('pageSize') pageSize?: string,
   ) {
     return this.auditService.findByUser(req.user.userId, {
       action,
       entityType,
+      dateRange,
+      search,
       page: page ? Number(page) : undefined,
-      limit: limit ? Number(limit) : undefined,
+      limit: limit ? Number(limit) : pageSize ? Number(pageSize) : undefined,
     });
+  }
+
+  @Get('audit-logs/:id')
+  @ApiOperation({ summary: 'Get a single audit log entry (own)' })
+  async getOne(@Req() req: any, @Param('id') id: string) {
+    return this.auditService.findByIdForUser(id, req.user.userId);
   }
 }

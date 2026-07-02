@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { NavLink } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useLocaleDirection } from "../../hooks/useLocaleDirection";
@@ -8,11 +8,15 @@ import NavItem from "./NavItem";
 import NavSection from "./NavSection";
 import ToggleLanguage from "./ToggleLanguage";
 import TreeLink from "./TreeLink";
+import CollapsibleTreeGroup from "./CollapsibleTreeGroup";
 import SpaceSwitcher from "../spaces/SpaceSwitcher";
 import { logout } from "../../services/api/authService";
 import { useAppContext } from "../../pages/AppContext";
 import { useUnreadNotificationCount } from "../../hooks/api/notifications/useNotifications";
 import { useMyWorkTasks } from "../../hooks/api/useTasks";
+import { readStorageJson, writeStorageJson } from "../../utils/browserStorage";
+
+const SIDEBAR_TREE_STORAGE_KEY = "mongez.sidebar.treeState";
 
 const OVERVIEW_LINKS = [
   { href: "/my-work", icon: "fa-circle-check", label: "My Work" },
@@ -20,7 +24,7 @@ const OVERVIEW_LINKS = [
   { href: "/inbox", icon: "fa-inbox", label: "Inbox" },
   { href: "/dashboard", icon: "fa-chart-pie", label: "Dashboard" },
   { href: "/search", icon: "fa-magnifying-glass", label: "Search", kbd: "Ctrl K" },
-  { href: "/ai-assistant", icon: "fa-sparkles", label: "AI Assistant", aiBadge: true },
+  { href: "/ai-assistant", icon: "fa-wand-magic-sparkles", iconColor: "#6366f1", label: "AI Assistant", aiBadge: true },
 ];
 
 const VIEW_LINKS = [
@@ -30,14 +34,20 @@ const VIEW_LINKS = [
   { href: "/reports", icon: "fa-chart-line", label: "Reports" },
 ];
 
+function readTreeState() {
+  return readStorageJson(SIDEBAR_TREE_STORAGE_KEY, { departments: {} });
+}
+
 const Sidebar = ({ onCloseMobile, setLanguage, language }) => {
   const { t } = useTranslation();
   const { isRTL } = useLocaleDirection();
   const { activeSpace, activeBoard, boardsByDepartment } = useAppContext();
   const closeMobile = () => onCloseMobile?.();
   const activeBoardTableRoute = activeBoard?.id ? `/board/${activeBoard.id}/table` : "";
-
   const spaceId = activeSpace?.id || "";
+
+  const [treeState, setTreeState] = useState(readTreeState);
+
   const { data: countData } = useUnreadNotificationCount(spaceId);
   const unreadCount = countData?.unread ?? 0;
 
@@ -50,6 +60,51 @@ const Sidebar = ({ onCloseMobile, setLanguage, language }) => {
     const noDueDateCount = myWorkTasks.noDueDate?.length || 0;
     return overdueCount + todayCount + upcomingCount + noDueDateCount;
   }, [myWorkTasks]);
+
+  useEffect(() => {
+    writeStorageJson(SIDEBAR_TREE_STORAGE_KEY, treeState);
+  }, [treeState]);
+
+  useEffect(() => {
+    if (!activeBoard?.departmentId) {
+      return;
+    }
+
+    setTreeState((current) => ({
+      ...current,
+      departments: {
+        ...current.departments,
+        [activeBoard.departmentId]: true,
+      },
+    }));
+  }, [activeBoard?.departmentId, activeBoard?.id]);
+
+  const isDepartmentExpanded = useCallback(
+    (departmentId) => {
+      if (treeState.departments[departmentId] !== undefined) {
+        return treeState.departments[departmentId];
+      }
+      return departmentId === activeBoard?.departmentId || boardsByDepartment.length <= 2;
+    },
+    [activeBoard?.departmentId, boardsByDepartment.length, treeState.departments],
+  );
+
+  const toggleDepartment = useCallback((departmentId) => {
+    setTreeState((current) => {
+      const currentlyExpanded =
+        current.departments[departmentId] !== undefined
+          ? current.departments[departmentId]
+          : departmentId === activeBoard?.departmentId || boardsByDepartment.length <= 2;
+
+      return {
+        ...current,
+        departments: {
+          ...current.departments,
+          [departmentId]: !currentlyExpanded,
+        },
+      };
+    });
+  }, [activeBoard?.departmentId, boardsByDepartment.length]);
 
   const handleLogout = async () => {
     await logout();
@@ -122,29 +177,28 @@ const Sidebar = ({ onCloseMobile, setLanguage, language }) => {
         <div className={`${isRTL ? "mr-2.5 border-r pr-3" : "ml-2.5 border-l pl-3"} border-slate-200 dark:border-slate-700`}>
           {boardsByDepartment.length ? (
             boardsByDepartment.map((department) => (
-              <div key={department.id || department.name}>
-                <TreeLink
-                  label={department.name || t("Department")}
-                  to="/spaces"
-                  active={department.id === activeBoard?.departmentId}
-                  badge={department.boards.length ? String(department.boards.length) : ""}
-                  onClick={closeMobile}
-                />
-                {department.boards.length > 0 ? (
-                  <div className={`${isRTL ? "mr-2 border-r pr-3" : "ml-2 border-l pl-3"} border-slate-200 dark:border-slate-700`}>
-                    {department.boards.slice(0, 4).map((board) => (
-                      <TreeLink
-                        key={board.id}
-                        label={board.name || t("Board")}
-                        to={`/board/${board.id}/table`}
-                        active={board.id === activeBoard?.id}
-                        dotColor={board.color || "#00a8e8"}
-                        onClick={closeMobile}
-                      />
-                    ))}
-                  </div>
-                ) : null}
-              </div>
+              <CollapsibleTreeGroup
+                key={department.id || department.name}
+                label={department.name || t("Department")}
+                to="/spaces"
+                active={department.id === activeBoard?.departmentId}
+                badge={department.boards.length ? String(department.boards.length) : ""}
+                expanded={isDepartmentExpanded(department.id)}
+                onToggle={() => toggleDepartment(department.id)}
+                onNavigate={closeMobile}
+              >
+                {department.boards.map((board) => (
+                  <TreeLink
+                    key={board.id}
+                    label={board.name || t("Board")}
+                    to={`/board/${board.id}/table`}
+                    active={board.id === activeBoard?.id}
+                    icon={board.icon || "fa-table-columns"}
+                    iconColor={board.color || "#00a8e8"}
+                    onClick={closeMobile}
+                  />
+                ))}
+              </CollapsibleTreeGroup>
             ))
           ) : (
             <TreeLink label={t("layout.createOrSelectSpace")} to="/spaces" onClick={closeMobile} />

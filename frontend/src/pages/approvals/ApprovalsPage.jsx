@@ -3,6 +3,7 @@ import { useOutletContext } from "react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import approvalsService from "../../services/api/approvalsService";
+import workflowService from "../../services/api/workflowService";
 import { useAppContext } from "../AppContext";
 import { useLocaleDirection } from "../../hooks/useLocaleDirection";
 
@@ -11,7 +12,7 @@ export default function ApprovalsPage() {
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   const { isRTL } = useLocaleDirection();
-  useAppContext();
+  const { activeSpaceId } = useAppContext();
   const [notes, setNotes] = useState({});
 
   useEffect(() => {
@@ -29,25 +30,42 @@ export default function ApprovalsPage() {
     ]);
   }, [setPath, t]);
 
-  // Fetch pending approvals for the current user
-  const { data: approvalsData, isLoading, isError, error } = useQuery({
+  // Fetch pending task-level approvals for the current user
+  const { data: taskApprovalsData, isLoading: loadingTasks, isError: errorTasks, error: errTasks } = useQuery({
     queryKey: ["approvals", "pending"],
     queryFn: () => approvalsService.getPending(),
   });
 
+  // Fetch pending workflow-level approvals for the current user
+  const { data: workflowApprovalsData, isLoading: loadingWorkflows, isError: errorWorkflows, error: errWorkflows } = useQuery({
+    queryKey: ["workflow", "pending", activeSpaceId],
+    queryFn: () => workflowService.getPending(activeSpaceId),
+    enabled: !!activeSpaceId,
+  });
+
   const resolveMutation = useMutation({
-    mutationFn: ({ id, decision, note }) =>
-      approvalsService.resolve(id, { status: decision, reason: note }),
+    mutationFn: ({ id, type, decision, note }) => {
+      if (type === "WORKFLOW_APPROVAL") {
+        if (decision === "APPROVED") {
+          return workflowService.approve(id, note);
+        } else {
+          return workflowService.reject(id, note);
+        }
+      } else {
+        return approvalsService.resolve(id, { status: decision, reason: note });
+      }
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["approvals", "pending"] });
+      queryClient.invalidateQueries({ queryKey: ["workflow", "pending", activeSpaceId] });
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
     },
   });
 
-  const handleResolve = async (id, decision) => {
+  const handleResolve = async (id, type, decision) => {
     const note = notes[id] || "";
     try {
-      await resolveMutation.mutateAsync({ id, decision, note });
+      await resolveMutation.mutateAsync({ id, type, decision, note });
       // Clear notes input for this approval item
       setNotes((prev) => {
         const copy = { ...prev };
@@ -59,7 +77,31 @@ export default function ApprovalsPage() {
     }
   };
 
-  const pendingApprovals = approvalsData?.data || approvalsData?.items || approvalsData || [];
+  const isLoading = loadingTasks || (loadingWorkflows && !!activeSpaceId);
+  const isError = errorTasks || errorWorkflows;
+  const error = errTasks || errWorkflows;
+
+  const taskApprovals = taskApprovalsData?.data || taskApprovalsData?.items || taskApprovalsData || [];
+  const workflowApprovals = workflowApprovalsData?.data || workflowApprovalsData?.items || workflowApprovalsData || [];
+
+  const pendingApprovals = [
+    ...taskApprovals.map(approval => ({
+      id: approval.id,
+      type: "TASK_APPROVAL",
+      title: approval.task?.title || t("approvalsPage.untitledTask"),
+      subtitle: t("approvalsPage.requestedBy", { name: approval.requester?.name || t("approvalsPage.workspaceMember") }),
+      meta: "Task Approval",
+      raw: approval
+    })),
+    ...workflowApprovals.map(wf => ({
+      id: wf.id,
+      type: "WORKFLOW_APPROVAL",
+      title: wf.entityDetails?.title || wf.definition?.name || "Workflow Instance",
+      subtitle: `${t("approvalsPage.requestedBy", { name: wf.requester?.name || t("approvalsPage.workspaceMember") })} · Step "${wf.definition?.steps?.[wf.currentStep]?.name || 'Review'}"`,
+      meta: wf.definition?.name || "Workflow Approval",
+      raw: wf
+    }))
+  ];
 
   if (isLoading) {
     return (
@@ -126,23 +168,27 @@ export default function ApprovalsPage() {
                   <p className="text-xs text-slate-400">{t("approvalsPage.emptyDescription")}</p>
                 </div>
               ) : (
-                pendingApprovals.map((approval) => (
+                pendingApprovals.map((item) => (
                   <div
-                    key={approval.id}
+                    key={`${item.type}-${item.id}`}
                     className="flex flex-col md:flex-row justify-between gap-6 rounded-[24px] border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-950 shadow-[0_4px_20px_rgba(15,23,42,0.02)]"
                   >
                     <div className="flex-1 space-y-3">
                       <div>
-                        <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-950 dark:text-amber-300">
-                          {t("approvalsPage.pendingReview")}
+                        <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                          item.type === "WORKFLOW_APPROVAL"
+                            ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300"
+                            : "bg-amber-50 text-amber-700 dark:bg-amber-955/20 dark:text-amber-300"
+                        }`}>
+                          {item.type === "WORKFLOW_APPROVAL" ? `${item.meta} (Workflow)` : t("approvalsPage.pendingReview")}
                         </span>
                       </div>
                       <div>
                         <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">
-                          {approval.task?.title || t("approvalsPage.untitledTask")}
+                          {item.title}
                         </h3>
                         <p className="text-xs text-slate-400 mt-1">
-                          {t("approvalsPage.requestedBy", { name: approval.requester?.name || t("approvalsPage.workspaceMember") })}
+                          {item.subtitle}
                         </p>
                       </div>
                       
@@ -150,9 +196,9 @@ export default function ApprovalsPage() {
                       <div className="pt-2">
                         <textarea
                           placeholder={t("approvalsPage.notePlaceholder")}
-                          value={notes[approval.id] || ""}
+                          value={notes[item.id] || ""}
                           onChange={(e) =>
-                            setNotes((prev) => ({ ...prev, [approval.id]: e.target.value }))
+                            setNotes((prev) => ({ ...prev, [item.id]: e.target.value }))
                           }
                           className="w-full min-h-[60px] rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 placeholder-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
                         />
@@ -162,18 +208,18 @@ export default function ApprovalsPage() {
                     <div className="flex flex-row md:flex-col justify-end gap-2 md:w-[150px]">
                       <button
                         type="button"
-                        onClick={() => handleResolve(approval.id, "APPROVED")}
+                        onClick={() => handleResolve(item.id, item.type, "APPROVED")}
                         disabled={resolveMutation.isPending}
-                        className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 transition"
+                        className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 transition cursor-pointer"
                       >
                         <i className="fa-solid fa-check" />
                         {t("approvalsPage.approve")}
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleResolve(approval.id, "REJECTED")}
+                        onClick={() => handleResolve(item.id, item.type, "REJECTED")}
                         disabled={resolveMutation.isPending}
-                        className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50 transition"
+                        className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50 transition cursor-pointer"
                       >
                         <i className="fa-solid fa-xmark" />
                         {t("approvalsPage.reject")}

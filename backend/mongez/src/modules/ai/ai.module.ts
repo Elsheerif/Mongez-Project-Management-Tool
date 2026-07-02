@@ -72,6 +72,6 @@ import { QUEUE_NAMES } from '../../infrastructure/queue/queue.constants';
     AISchedulerService,
     WorkspaceGraphService,
   ],
-  exports: [AIService, AIGatewayService, AIExecutorService, AIMemoryProfileService, AIRagService, AIRiskService, WorkspaceGraphService],
+  exports: [AIService, AIGatewayService, AIExecutorService, AIMemoryProfileService, AIRagService, AIRiskService, WorkspaceGraphService, AIClientService],
 })
 export class AIModule {}

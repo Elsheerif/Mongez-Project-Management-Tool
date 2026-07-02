@@ -321,6 +321,55 @@ function MarkdownRenderer({ content }) {
   );
 }
 
+function ThinkingIndicator({ status, steps, thinkingLabel }) {
+  const isFailedStep = (stepStatus) => {
+    const normalizedStatus = String(stepStatus || "").toLowerCase();
+    return (
+      normalizedStatus.startsWith("✗")
+      || normalizedStatus.startsWith("×")
+      || normalizedStatus.includes("failed")
+      || normalizedStatus.includes("error")
+    );
+  };
+
+  const visibleSteps = (steps || []).filter((step) => step?.status);
+
+  return (
+    <>
+      <div className="ai-thinking-shell">
+        <div className="ai-thinking-dots" aria-hidden="true">
+          <span className="ai-thinking-dot" />
+          <span className="ai-thinking-dot" />
+          <span className="ai-thinking-dot" />
+        </div>
+        <span className="ai-thinking-label">{status || thinkingLabel}</span>
+      </div>
+
+      {visibleSteps.length > 0 ? (
+        <div className="ai-thinking-steps">
+          {visibleSteps.map((step, index) => (
+            <div
+              key={`${step.event || "step"}-${index}`}
+              className="ai-thinking-step"
+              style={{ animationDelay: `${index * 45}ms` }}
+            >
+              <span
+                className={`ai-thinking-step-dot ${
+                  step.active ? "is-active" : isFailedStep(step.status) ? "is-error" : "is-done"
+                }`}
+                aria-hidden="true"
+              />
+              <span className={`ai-thinking-step-label ${step.active ? "is-active" : ""}`}>
+                {step.status}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 export function ChatBubble({
   message,
   feedbackState,
@@ -331,10 +380,6 @@ export function ChatBubble({
 }) {
   const { t, i18n } = useTranslation();
   const isRTL = i18n.language?.startsWith("ar");
-  const isFailedStep = (status) => {
-    const normalizedStatus = String(status || "").toLowerCase();
-    return normalizedStatus.startsWith("âœ—") || normalizedStatus.includes("failed") || normalizedStatus.includes("error");
-  };
 
   if (message.kind === "welcome") {
     return (
@@ -388,37 +433,30 @@ export function ChatBubble({
   }
 
   if (message.loading) {
-    return (
-      <div className="space-y-3.5 p-2 text-[13px] leading-relaxed text-slate-750 dark:text-slate-300" dir="auto">
-        <div className="flex items-center gap-2.5 text-slate-500 dark:text-slate-400">
-          <div className="flex shrink-0 items-center gap-1">
-            <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-indigo-500 [animation-delay:-0.3s]" />
-            <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-indigo-500 [animation-delay:-0.15s]" />
-            <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-indigo-500" />
-          </div>
-          <span className="animate-pulse text-[12.5px] font-bold tracking-wide">
-            {message.status || t("aiAssistant.labels.thinking")}
-          </span>
-        </div>
+    const hasStreamedText = Boolean(message.text?.trim());
 
-        {message.thinkingSteps?.length > 0 ? (
-          <div className={`space-y-2.5 py-1 ${isRTL ? "border-r-2 border-slate-100 pr-4 dark:border-slate-800" : "border-l-2 border-slate-100 pl-4 dark:border-slate-800"}`}>
-            {message.thinkingSteps.map((step, index) => (
-              <div key={index} className="flex items-center gap-2.5 text-[11.5px] font-bold">
-                {step.active ? (
-                  <i className="fa-solid fa-circle-notch fa-spin shrink-0 text-[10px] text-indigo-500" />
-                ) : isFailedStep(step.status) ? (
-                  <i className="fa-solid fa-circle-xmark shrink-0 text-[10px] text-rose-500" />
-                ) : (
-                  <i className="fa-solid fa-circle-check shrink-0 text-[10px] text-emerald-500" />
-                )}
-                <span className={step.active ? "text-slate-805 dark:text-slate-200" : "text-slate-400 dark:text-slate-500"}>
-                  {step.status}
-                </span>
+    return (
+      <div className="ai-thinking-block" dir="auto">
+        {hasStreamedText ? (
+          <>
+            <div className="ai-streaming-text">
+              <MarkdownRenderer content={message.text} />
+              <span className="ai-stream-cursor" aria-hidden="true" />
+            </div>
+            {message.status && message.status !== t("aiAssistant.labels.thinking") ? (
+              <div className="ai-thinking-status-subtle">
+                <span className="ai-thinking-dot" />
+                <span>{message.status}</span>
               </div>
-            ))}
-          </div>
-        ) : null}
+            ) : null}
+          </>
+        ) : (
+          <ThinkingIndicator
+            status={message.status}
+            steps={message.thinkingSteps}
+            thinkingLabel={t("aiAssistant.labels.thinking")}
+          />
+        )}
       </div>
     );
   }

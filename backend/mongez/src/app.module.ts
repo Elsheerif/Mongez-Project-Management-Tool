@@ -41,6 +41,7 @@ import { WhatsAppModule } from './modules/whatsapp/whatsapp.module';
 import { TelegramModule } from './modules/telegram/telegram.module';
 import { CalendarModule } from './modules/calendar/calendar.module';
 import { MeetingsModule } from './modules/meetings/meetings.module';
+import { PaymentsModule } from './modules/payments/payments.module';
 import { OnboardingModule } from './modules/onboarding/onboarding.module';
 import { DelegationModule } from './modules/delegation/delegation.module';
 import { SlaModule } from './modules/sla/sla.module';
@@ -108,6 +109,7 @@ import { StorageModule } from './infrastructure/storage/storage.module';
     TelegramModule,
     CalendarModule,
     MeetingsModule,
+    PaymentsModule,
     OnboardingModule,
     DelegationModule,
     SlaModule,

@@ -1,6 +1,6 @@
-import { Injectable, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
-import { Prisma } from '@prisma/client';
+import { DependencyType, Prisma } from '@prisma/client';
 import { CreateTaskDto } from '../dto/create-task.dto';
 import { UpdateTaskDto } from '../dto/update-task.dto';
 import { MoveTaskDto } from '../dto/move-task.dto';
@@ -23,6 +23,13 @@ export class TaskRepository {
       },
       orderBy: {
         position: 'asc' as const,
+      },
+    },
+    parent: {
+      select: {
+        id: true,
+        identifier: true,
+        title: true,
       },
     },
     dependencies: {
@@ -171,7 +178,10 @@ export class TaskRepository {
 
   async update(id: string, dto: UpdateTaskDto, userId: string) {
     const { assigneeIds, ...taskData } = dto;
-    const before = await this.prisma.task.findUnique({ where: { id } });
+    const before = await this.prisma.task.findUnique({
+      where: { id },
+      include: { assignments: true },
+    });
 
     const task = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.task.update({
@@ -181,6 +191,7 @@ export class TaskRepository {
       });
 
       if (assigneeIds !== undefined) {
+        const oldAssigneeIds = before?.assignments?.map((a) => a.userId) || [];
         await tx.taskAssignment.deleteMany({ where: { taskId: id } });
         if (assigneeIds.length > 0) {
           await tx.taskAssignment.createMany({
@@ -189,6 +200,29 @@ export class TaskRepository {
               userId: assigneeId,
             })),
           });
+        }
+
+        const newlyAssigned = assigneeIds.filter((assigneeId) => !oldAssigneeIds.includes(assigneeId));
+        if (newlyAssigned.length > 0) {
+          const spaceId = updated.board?.department?.spaceId || '';
+          for (const assigneeId of newlyAssigned) {
+            await tx.outboxEvent.create({
+              data: {
+                aggregateType: 'Task',
+                aggregateId: id,
+                eventType: 'task.assigned',
+                payload: {
+                  eventId: `evt-assign-${id}-${assigneeId}-${Date.now()}`,
+                  correlationId: id,
+                  occurredAt: new Date().toISOString(),
+                  spaceId,
+                  taskId: id,
+                  assigneeId,
+                  assignerId: userId,
+                },
+              },
+            });
+          }
         }
       }
 
@@ -282,6 +316,47 @@ export class TaskRepository {
 
   async archive(id: string) {
     return this.prisma.task.update({ where: { id }, data: { isArchived: true } });
+  }
+
+  async addDependency(taskId: string, dependsOnId: string, type: DependencyType = DependencyType.BLOCKS) {
+    if (taskId === dependsOnId) {
+      throw new BadRequestException('A task cannot depend on itself');
+    }
+
+    const [task, dependsOn] = await Promise.all([
+      this.prisma.task.findFirst({ where: { id: taskId, deletedAt: null } }),
+      this.prisma.task.findFirst({ where: { id: dependsOnId, deletedAt: null } }),
+    ]);
+
+    if (!task || !dependsOn) {
+      throw new NotFoundException('Task not found');
+    }
+
+    return this.prisma.taskDependency.create({
+      data: { taskId, dependsOnId, type },
+      include: {
+        dependsOn: {
+          select: {
+            id: true,
+            identifier: true,
+            title: true,
+            status: true,
+          },
+        },
+      },
+    });
+  }
+
+  async removeDependency(taskId: string, dependencyId: string) {
+    const dependency = await this.prisma.taskDependency.findFirst({
+      where: { id: dependencyId, taskId },
+    });
+
+    if (!dependency) {
+      throw new NotFoundException('Dependency not found');
+    }
+
+    await this.prisma.taskDependency.delete({ where: { id: dependencyId } });
   }
 
   async search(query: string, spaceId: string, skip: number, limit: number) {
@@ -531,6 +606,34 @@ export class CommentRepository {
       throw new ForbiddenException('Cannot delete this comment');
     }
     return this.prisma.comment.update({ where: { id }, data: { deletedAt: new Date() } });
+  }
+
+  async toggleReaction(commentId: string, userId: string, emoji: string) {
+    const existing = await this.prisma.emojiReaction.findUnique({
+      where: {
+        commentId_userId_emoji: {
+          commentId,
+          userId,
+          emoji,
+        },
+      },
+    });
+
+    if (existing) {
+      await this.prisma.emojiReaction.delete({
+        where: { id: existing.id },
+      });
+      return { success: true, action: 'removed' };
+    } else {
+      await this.prisma.emojiReaction.create({
+        data: {
+          commentId,
+          userId,
+          emoji,
+        },
+      });
+      return { success: true, action: 'added' };
+    }
   }
 }
 

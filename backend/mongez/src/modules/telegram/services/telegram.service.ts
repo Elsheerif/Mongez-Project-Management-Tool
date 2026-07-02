@@ -4,6 +4,7 @@ import * as crypto from 'crypto';
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { EncryptionService } from '../../../shared/services/encryption.service';
 import { TelegramRepository } from '../repositories/telegram.repository';
+import { CacheService } from '../../../infrastructure/cache/cache.service';
 
 export interface ResolvedTelegramAccount {
   spaceId: string;
@@ -20,6 +21,9 @@ export interface TelegramSendResult {
   raw?: any;
 }
 
+/** TTL in seconds for link codes and pending chat associations (10 minutes). */
+const LINK_CODE_TTL = 600;
+
 @Injectable()
 export class TelegramService {
   private readonly logger = new Logger(TelegramService.name);
@@ -30,10 +34,70 @@ export class TelegramService {
     private readonly repo: TelegramRepository,
     private readonly config: ConfigService,
     private readonly encryption: EncryptionService,
+    private readonly cache: CacheService,
   ) {
     this.apiUrl =
       this.config.get<string>('telegram.apiUrl') || 'https://api.telegram.org';
     this.http = axios.create({ timeout: 15000 });
+  }
+
+  // ── Link Code Flow ────────────────────────────────────────────────
+
+  /**
+   * Generate a unique 6-char alphanumeric link code for a user/space pair.
+   * Stored in Redis with a 10-minute TTL.
+   * Returns the code without the "LINK-" prefix (prefix is added for display only).
+   */
+  async generateLinkCode(userId: string, spaceId: string): Promise<string> {
+    const code = crypto.randomBytes(4).toString('hex').toUpperCase().slice(0, 6);
+    await this.cache.set(`tg:link:${code}`, { userId, spaceId }, LINK_CODE_TTL);
+    return code;
+  }
+
+  /**
+   * Called from the webhook when the bot receives "/start LINK-{code}".
+   * Associates the chatId with the pending link code.
+   */
+  async storePendingChat(code: string, chatId: string, username: string | null): Promise<void> {
+    await this.cache.set(`tg:chat:${code}`, { chatId, username }, LINK_CODE_TTL);
+  }
+
+  /**
+   * Validates the link code and links the Telegram contact.
+   * Returns the linked contact data on success, null if code is invalid/expired.
+   */
+  async validateAndLink(
+    code: string,
+  ): Promise<{ userId: string; spaceId: string; chatId: string; username: string | null } | null> {
+    const linkData = await this.cache.get<{ userId: string; spaceId: string }>(`tg:link:${code}`);
+    if (!linkData) return null;
+
+    const chatData = await this.cache.get<{ chatId: string; username: string | null }>(`tg:chat:${code}`);
+    if (!chatData) return null;
+
+    // Clean up used codes
+    await this.cache.del(`tg:link:${code}`);
+    await this.cache.del(`tg:chat:${code}`);
+
+    return { ...linkData, ...chatData };
+  }
+
+  /** Get remaining TTL seconds for a link code (for countdown display). */
+  async getLinkCodeTtl(code: string): Promise<number> {
+    const exists = await this.cache.exists(`tg:link:${code}`);
+    return exists ? LINK_CODE_TTL : 0;
+  }
+
+  /** Returns the bot command help text. */
+  getBotHelpText(): string {
+    return [
+      '📖 Available commands:',
+      '',
+      '/ai <question> — Chat with the AI assistant',
+      '/status — Show your link status',
+      '/unlink — Unlink your Telegram account',
+      '/help — Show this message',
+    ].join('\n');
   }
 
   /** Resolve the active account for a space, decrypting the bot token. */
