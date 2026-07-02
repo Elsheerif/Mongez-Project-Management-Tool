@@ -8,12 +8,10 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci --frozen-lockfile
 
-# Copy source and build
+# Copy source and generate Prisma client, then build
 COPY . .
-RUN npm run build
-
-# Generate Prisma client for linux/alpine target
 RUN npx prisma generate
+RUN npm run build
 
 # ──────────────────────────────────────────────
 # Stage 2: Production runtime (minimal image)
