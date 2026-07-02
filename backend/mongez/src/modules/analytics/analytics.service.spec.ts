@@ -1,9 +1,54 @@
 import { AnalyticsService } from './analytics.service';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
+import { Queue } from 'bullmq';
+
+type MockPrismaService = {
+  task: {
+    count: jest.Mock;
+    groupBy: jest.Mock;
+    findMany: jest.Mock;
+  };
+  membership: {
+    count: jest.Mock;
+    findMany: jest.Mock;
+  };
+  workflowInstance: {
+    count: jest.Mock;
+    groupBy: jest.Mock;
+  };
+  workflowAction: {
+    groupBy: jest.Mock;
+    count: jest.Mock;
+  };
+  userActivity: {
+    findFirst: jest.Mock;
+  };
+  user: {
+    findMany: jest.Mock;
+  };
+  taskAssignment: {
+    groupBy: jest.Mock;
+  };
+  aiProposedAction: {
+    count: jest.Mock;
+  };
+  aiRequest: {
+    aggregate: jest.Mock;
+    findMany: jest.Mock;
+  };
+  paymentTransaction: {
+    findFirst: jest.Mock;
+  };
+  usageRecord: {
+    groupBy: jest.Mock;
+  };
+  $queryRaw: jest.Mock;
+};
 
 describe('AnalyticsService', () => {
   let service: AnalyticsService;
-  let prisma: jest.Mocked<PrismaService>;
+  let prisma: MockPrismaService;
+  let reportsQueue: { add: jest.Mock };
 
   beforeEach(() => {
     prisma = {
@@ -36,21 +81,47 @@ describe('AnalyticsService', () => {
       aiProposedAction: {
         count: jest.fn(),
       },
+      aiRequest: {
+        aggregate: jest.fn(),
+        findMany: jest.fn(),
+      },
+      paymentTransaction: {
+        findFirst: jest.fn(),
+      },
+      usageRecord: {
+        groupBy: jest.fn(),
+      },
       $queryRaw: jest.fn(),
-    } as any;
+    };
 
-    service = new AnalyticsService(prisma);
+    prisma.aiRequest.aggregate.mockResolvedValue({
+      _count: { _all: 0 },
+      _sum: { tokensIn: 0, tokensOut: 0 },
+      _avg: { latencyMs: 0 },
+    });
+    prisma.aiRequest.findMany.mockResolvedValue([]);
+    prisma.paymentTransaction.findFirst.mockResolvedValue(null);
+    prisma.usageRecord.groupBy.mockResolvedValue([]);
+
+    reportsQueue = {
+      add: jest.fn(),
+    };
+
+    service = new AnalyticsService(
+      prisma as unknown as PrismaService,
+      reportsQueue as unknown as Queue,
+    );
   });
 
   describe('getHealthScore()', () => {
     it('should compute project health score based on weighted inputs', async () => {
       // 1. completion rate: done = 8, total = 10 -> 80%
-      (prisma.task.count as jest.Mock)
+      prisma.task.count
         .mockResolvedValueOnce(10) // total
         .mockResolvedValueOnce(8); // done
 
       // 2. overdue rate: total = 10, overdue = 2 -> 20%
-      (prisma.task.count as jest.Mock)
+      prisma.task.count
         .mockResolvedValueOnce(10) // total
         .mockResolvedValueOnce(2); // overdue
 
@@ -79,7 +150,7 @@ describe('AnalyticsService', () => {
     });
 
     it('should handle zero tasks / zero metrics gracefully', async () => {
-      (prisma.task.count as jest.Mock).mockResolvedValue(0);
+      prisma.task.count.mockResolvedValue(0);
       prisma.$queryRaw.mockResolvedValue([{ avg_hours: 0 }]);
       prisma.aiProposedAction.count.mockResolvedValue(0);
 
@@ -98,7 +169,7 @@ describe('AnalyticsService', () => {
   describe('getOverview()', () => {
     it('should aggregate overview statistics for a space', async () => {
       // Mock health score metrics
-      (prisma.task.count as jest.Mock).mockResolvedValue(0);
+      prisma.task.count.mockResolvedValue(0);
       prisma.$queryRaw.mockResolvedValue([{ avg_hours: 0 }]);
       prisma.aiProposedAction.count.mockResolvedValue(0);
 
@@ -111,7 +182,9 @@ describe('AnalyticsService', () => {
       ] as any);
 
       // Mock AI metrics queryRaw for weekPeriod
-      prisma.$queryRaw.mockResolvedValue([{ requests: 10, tokens: 5000, latency: 150 }]);
+      prisma.$queryRaw.mockResolvedValue([
+        { requests: 10, tokens: 5000, latency: 150 },
+      ]);
 
       const overview = await service.getOverview('space-1');
 
@@ -133,10 +206,13 @@ describe('AnalyticsService', () => {
       ]);
 
       prisma.taskAssignment.groupBy.mockResolvedValue([
-        { userId: 'user-1', _count: { _all: 2 } }
+        { userId: 'user-1', _count: { _all: 2 } },
       ] as any);
 
-      const period = { from: new Date('2026-06-01T00:00:00Z'), to: new Date('2026-06-30T00:00:00Z') };
+      const period = {
+        from: new Date('2026-06-01T00:00:00Z'),
+        to: new Date('2026-06-30T00:00:00Z'),
+      };
       const result = await service.getTaskMetrics('space-1', period);
 
       expect(result.weeklyCompletion).toEqual([
@@ -145,11 +221,11 @@ describe('AnalyticsService', () => {
           created: 2,
           completed: 1,
           week: '2026-06-20',
-          month: '2026-06-20'
-        }
+          month: '2026-06-20',
+        },
       ]);
       expect(result.topOverdueAssignees).toEqual([
-        { assigneeId: 'user-1', overdue_count: 2 }
+        { assigneeId: 'user-1', overdue_count: 2 },
       ]);
     });
   });
@@ -178,20 +254,34 @@ describe('AnalyticsService', () => {
   describe('getAdoptionInsights()', () => {
     it('should detect inactive users and track feature usage', async () => {
       prisma.membership.findMany.mockResolvedValue([
-        { userId: 'user-1', user: { name: 'John Doe', email: 'john@example.com', avatarUrl: null } },
-        { userId: 'user-2', user: { name: 'Jane Doe', email: 'jane@example.com', avatarUrl: null } },
+        {
+          userId: 'user-1',
+          user: {
+            name: 'John Doe',
+            email: 'john@example.com',
+            avatarUrl: null,
+          },
+        },
+        {
+          userId: 'user-2',
+          user: {
+            name: 'Jane Doe',
+            email: 'jane@example.com',
+            avatarUrl: null,
+          },
+        },
       ] as any);
 
       // User 1 has recent activity via queryRaw
       prisma.$queryRaw.mockResolvedValue([
-        { userId: 'user-1', last_active_at: new Date() }
+        { userId: 'user-1', last_active_at: new Date() },
       ]);
 
       prisma.workflowAction.groupBy.mockResolvedValue([
-        { actorId: 'user-1', _count: { _all: 5 } }
+        { actorId: 'user-1', _count: { _all: 5 } },
       ] as any);
       prisma.workflowInstance.groupBy.mockResolvedValue([
-        { requesterId: 'user-1', _count: { _all: 2 } }
+        { requesterId: 'user-1', _count: { _all: 2 } },
       ] as any);
 
       const insights = await service.getAdoptionInsights('space-1');

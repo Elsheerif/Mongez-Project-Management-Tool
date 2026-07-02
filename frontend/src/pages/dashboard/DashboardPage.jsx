@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { useOutletContext } from "react-router";
+import { useNavigate, useOutletContext } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useAppContext } from "../AppContext";
 import { useDashboardAnalyticsQuery } from "../../hooks/useDashboardQueries";
 import { useLocaleDirection } from "../../hooks/useLocaleDirection";
+import analyticsService from "../../services/api/analyticsService";
 
 const CHART_COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444"]; // Replaced CSS variables with clean baseline theme hexes
 
@@ -128,7 +129,7 @@ function KpiCard({ icon, iconBg, iconColor, label, value, suffix = "", trend, tr
   );
 }
 
-function InsightCard({ type, icon, color, text, action, isRTL = false }) {
+function InsightCard({ type, icon, color, text, action, onAction, isRTL = false }) {
   return (
     <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition-colors dark:border-slate-700 dark:bg-slate-800">
       <div>
@@ -138,7 +139,11 @@ function InsightCard({ type, icon, color, text, action, isRTL = false }) {
         </div>
         <div className="text-sm text-slate-600 dark:text-slate-200 leading-relaxed">{text}</div>
       </div>
-      <button type="button" className={`mt-4 flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 ${isRTL ? "flex-row-reverse" : ""}`}>
+      <button
+        type="button"
+        className={`mt-4 flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 ${isRTL ? "flex-row-reverse" : ""}`}
+        onClick={onAction}
+      >
         <i className={`fa-solid ${isRTL ? "fa-arrow-left" : "fa-arrow-right"}`} />
         {action}
       </button>
@@ -215,6 +220,7 @@ function DistributionChart({ items, emptyLabel, locale }) {
 
 function DashboardPage() {
   const { setPath } = useOutletContext() || {};
+  const navigate = useNavigate();
   const { activeSpace, spaces } = useAppContext();
   const { t, i18n } = useTranslation();
   const { isRTL } = useLocaleDirection();
@@ -259,8 +265,10 @@ function DashboardPage() {
     setActionError("");
 
     try {
+      const backendExport = await analyticsService.exportDashboard(spaceId);
       const payload = {
         exportedAt: new Date().toISOString(),
+        backendExport,
         space: { id: spaceId, name: activeSpace?.name || null },
         stats,
         activity,
@@ -359,6 +367,7 @@ function DashboardPage() {
               ? t("dashboard.insights.riskMissing")
               : t("dashboard.insights.riskNone"),
         action: t("dashboard.insights.reviewWorkload"),
+        onAction: () => navigate("/my-work"),
       },
       {
         type: t("dashboard.insights.performance"),
@@ -366,6 +375,7 @@ function DashboardPage() {
         color: "#10b981",
         text: t("dashboard.insights.performanceText", { value: formatPercent(dashboardMetrics.deliveryRate, locale) }),
         action: t("dashboard.insights.openAnalytics"),
+        onAction: () => navigate("/reports"),
       },
       {
         type: t("dashboard.insights.workflow"),
@@ -383,9 +393,10 @@ function DashboardPage() {
                   average: `${formatNumber(avgApproval, locale)}h`,
                 }),
         action: t("dashboard.insights.inspectFlow"),
+        onAction: () => navigate("/workflows"),
       },
     ];
-  }, [dashboardMetrics, executiveMetrics, workflowAnalytics, locale, t]);
+  }, [dashboardMetrics, executiveMetrics, workflowAnalytics, locale, navigate, t]);
 
   const hasAnalyticsData = Boolean(
     activity.length ||

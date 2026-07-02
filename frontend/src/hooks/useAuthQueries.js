@@ -2,16 +2,26 @@ import { useEffect } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useDispatch } from "react-redux";
 import authService from "../services/api/authService";
+import { getAccessToken } from "../services/api/tokenService";
 import { clearAuthState, setAuthSession } from "../store/auth/authSlice";
 
 export function useAuthSessionQuery({ bypassAuth = false } = {}) {
   const dispatch = useDispatch();
   const query = useQuery({
     queryKey: ["auth", "session", bypassAuth],
+    retry: false,
+    refetchOnWindowFocus: false,
     queryFn: async () => {
       if (bypassAuth) {
         return {
           isAuthenticated: true,
+          profile: null,
+        };
+      }
+
+      if (!getAccessToken()) {
+        return {
+          isAuthenticated: false,
           profile: null,
         };
       }

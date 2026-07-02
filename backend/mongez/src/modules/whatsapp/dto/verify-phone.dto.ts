@@ -5,8 +5,8 @@ import { IsString, Matches, Length } from 'class-validator';
  */
 export class RequestOtpDto {
   @IsString()
-  @Matches(/^\+[1-9]\d{1,14}$/, { message: 'Phone number must be in E.164 format (e.g. +966500000000)' })
-  phoneNumber: string;
+  @Matches(/^(?:\+20|0)?1[0125]\d{8}$/, { message: 'Phone number must be in E.164 format (e.g. +966500000000)' })
+  phoneNumber!: string;
 }
 
 /**
@@ -14,10 +14,10 @@ export class RequestOtpDto {
  */
 export class ConfirmOtpDto {
   @IsString()
-  @Matches(/^\+[1-9]\d{1,14}$/, { message: 'Phone number must be in E.164 format (e.g. +966500000000)' })
-  phoneNumber: string;
+  @Matches(/^(?:\+20|0)?1[0125]\d{8}$/, { message: 'Phone number must be in E.164 format (e.g. +966500000000)' })
+  phoneNumber!: string;
 
   @IsString()
   @Length(6, 6)
-  code: string;
+  code!: string;
 }

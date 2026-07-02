@@ -19,7 +19,7 @@ export function useCalendarEventsQuery({ from, to, spaceId, boardId, holidayCoun
         boardId,
         holidayCountry,
       }),
-    enabled: enabled && Boolean(from) && Boolean(to),
+    enabled: enabled && Boolean(from) && Boolean(to) && Boolean(spaceId),
   });
 }
 

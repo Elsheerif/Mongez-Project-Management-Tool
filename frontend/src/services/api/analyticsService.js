@@ -100,6 +100,11 @@ export const getDashboardInsights = async (spaceId) => {
   return response.data?.data?.items || [];
 };
 
+export const exportDashboard = async (spaceId) => {
+  const response = await apiClient.get("/analytics/export", { params: { spaceId } });
+  return response.data || {};
+};
+
 const analyticsService = {
   getDashboardStats,
   getDashboardActivity,
@@ -109,6 +114,7 @@ const analyticsService = {
   getDashboardFlow,
   getDashboardPerformers,
   getDashboardInsights,
+  exportDashboard,
   getExecutiveMetrics,
   getSlaMetrics,
   getWorkflowAnalytics,

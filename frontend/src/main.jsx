@@ -18,11 +18,14 @@ import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import App from "./App.jsx";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { queryClient } from "./lib/queryClient.js";
+import { applyThemeMode, getStoredThemeMode } from "./lib/themeMode.js";
 import { store } from "./store/store.js";
 import { SocketProvider } from "./context/SocketContext.jsx";
 import { ToastProvider } from "./context/ToastContext.jsx";
 import "./index.css";
 import "./i18n";
+
+applyThemeMode(getStoredThemeMode());
 
 createRoot(document.getElementById("root")).render(
   <QueryClientProvider client={queryClient}>

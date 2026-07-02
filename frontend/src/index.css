@@ -663,10 +663,7 @@ html[dir="rtl"] .notification-dot {
 }
 
 .view-tabs {
-  flex-shrink: 0;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-surface);
-  padding: 0 20px;
+  @apply shrink-0 border-b border-slate-200 bg-white px-5 dark:border-slate-700 dark:bg-slate-800;
 }
 
 .view-tabs-container {
@@ -696,6 +693,7 @@ html[dir="rtl"] .notification-dot {
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
+  @apply text-slate-400 dark:text-slate-400;
   transition:
     color var(--transition-base),
     border-color var(--transition-base),
@@ -705,13 +703,12 @@ html[dir="rtl"] .notification-dot {
 
 .view-tab:hover,
 .view-tab:focus-visible {
-  color: var(--text-secondary);
+  @apply text-slate-700 dark:text-slate-100;
   transform: translateY(-1px);
 }
 
 .view-tab.active {
-  border-bottom-color: var(--primary);
-  color: var(--primary);
+  @apply border-sky-500 text-sky-600 dark:text-sky-400;
 }
 
 .view-tab[aria-disabled="true"] {
@@ -722,9 +719,8 @@ html[dir="rtl"] .notification-dot {
 .view-add-btn {
   min-height: 34px;
   margin-left: 4px;
-  border: 1px dashed var(--border-light);
+  @apply border border-dashed border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300;
   border-radius: 10px;
-  color: var(--text-secondary);
   cursor: pointer;
 }
 
@@ -734,8 +730,7 @@ html[dir="rtl"] .view-add-btn {
 }
 
 .view-add-btn:hover {
-  border-color: var(--primary);
-  color: var(--primary);
+  @apply border-sky-300 bg-sky-50 text-sky-600 dark:border-sky-500/40 dark:bg-sky-950/20 dark:text-sky-400;
   transform: translateY(-1px);
 }
 

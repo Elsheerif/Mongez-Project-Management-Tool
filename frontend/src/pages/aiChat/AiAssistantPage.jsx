@@ -586,7 +586,7 @@ function AiAssistantPage() {
 
       <main className="ai-chat-main flex min-w-0 flex-1 flex-col overflow-hidden">
         <header className="ai-chat-topbar flex shrink-0 items-center justify-between gap-3 px-4 py-3">
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 items-center gap-1">
             <button
               type="button"
               onClick={() => setHistoryOpen((open) => !open)}
@@ -596,7 +596,7 @@ function AiAssistantPage() {
             >
               <i className={`fa-solid ${historyOpen ? (isRTL ? "fa-angles-right" : "fa-angles-left") : "fa-clock-rotate-left"} text-sm`} />
             </button>
-            <img src={mongezAIMark} alt="" className="h-7 w-7 shrink-0" />
+            <img src={mongezAIMark} alt="" className="h-10 w-10 shrink-0" />
             <div className="min-w-0">
               <h1 className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{t("aiAssistant.labels.title")}</h1>
               <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">

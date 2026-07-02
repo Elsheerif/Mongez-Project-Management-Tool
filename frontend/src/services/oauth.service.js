@@ -1,3 +1,5 @@
+import { rememberReturnPath } from "../lib/returnNavigation";
+
 /**
  * OAuth Callback Handler
  * Handles OAuth success/error states from URL query parameters
@@ -34,5 +36,6 @@ export const handleOAuthCallback = () => {
  */
 export const loginWithOAuth = (provider = 'google') => {
   const baseUrl = import.meta.env.VITE_API_URL || '/api/v1';
+  rememberReturnPath();
   window.location.href = `${baseUrl}/auth/${provider}`;
 };
