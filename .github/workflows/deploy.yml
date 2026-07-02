@@ -50,6 +50,8 @@ jobs:
       - name: Lint
         run: npm run lint
         working-directory: backend/mongez
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
 
       - name: Type-check
         run: npx tsc --noEmit
