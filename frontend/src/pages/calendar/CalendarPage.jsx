@@ -261,18 +261,11 @@ export default function CalendarPage() {
   }, []);
 
   const handleConnectGoogle = async () => {
-<<<<<<< HEAD
-    if (!activeSpaceId) {
+    if (!activeSpace?.id) {
       setGoogleActionError(t("integrations.errors.calendarConnectFailed"));
       return;
     }
     setGoogleActionError("");
-=======
-    if (!activeSpace?.id) {
-      return;
-    }
-
->>>>>>> 4e005d2235ca8cf4cafc2a6178766927ce2de0cb
     try {
       const { url } = await calendarService.connectGoogleCalendar(activeSpace.id);
       const safeUrl = getSafeRedirectUrl(url);
@@ -315,15 +308,11 @@ export default function CalendarPage() {
   };
 
   const handleSyncGoogle = async () => {
-<<<<<<< HEAD
-    if (!activeSpaceId) return;
-    setGoogleActionError("");
-=======
     if (!activeSpace?.id) {
       return;
     }
 
->>>>>>> 4e005d2235ca8cf4cafc2a6178766927ce2de0cb
+    setGoogleActionError("");
     setIsSyncing(true);
     try {
       await calendarService.syncGoogleCalendar(activeSpace.id);
@@ -457,7 +446,7 @@ export default function CalendarPage() {
           ) : null}
 
           {googleActionError ? (
-            <div className="rounded-[24px] border border-rose-100 bg-rose-50 px-4 py-3 text-[13px] text-rose-600">
+            <div className="rounded-[24px] border border-rose-100 bg-rose-50 px-4 py-3 text-[13px] text-rose-600 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
               {googleActionError}
             </div>
           ) : null}

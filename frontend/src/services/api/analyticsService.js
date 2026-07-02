@@ -55,7 +55,7 @@ export const getDashboardPriorityBreakdown = async (filters = {}) => {
     // Fall through to client-side counting if analytics endpoint fails
   }
 
-  const tasks = await tasksService.searchTasks("", filters.spaceId, { limit: 100 });
+  const tasks = await tasksService.listSpaceTasks(filters.spaceId, { limit: 100 });
   const counts = tasks.reduce((accumulator, task) => {
     const key = task.priority || "MEDIUM";
     accumulator[key] = (accumulator[key] || 0) + 1;

@@ -67,6 +67,10 @@ export class TasksService {
     return this.taskRepo.findByBoard(boardId, filters);
   }
 
+  async getSpaceTasks(spaceId: string, page = 1, limit = 50) {
+    return this.taskRepo.findBySpace(spaceId, page, limit);
+  }
+
   async createTask(dto: CreateTaskDto, userId: string, spaceId?: string, spacePrefix?: string) {
     // Always resolve the board's real space and enforce "board ∈ space".
     // The controller's SpaceMemberGuard only proves the caller is a member of

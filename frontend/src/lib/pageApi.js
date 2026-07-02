@@ -237,7 +237,17 @@ export async function getTaskFiles(taskId) {
 }
 
 export async function searchTasks(params) {
-  const payload = await apiRequest("/tasks/search", { params });
+  const cleanedParams = { ...params };
+  if (String(cleanedParams.q ?? "").trim() === "") {
+    delete cleanedParams.q;
+  }
+
+  const payload = await apiRequest("/tasks/search", { params: cleanedParams });
+  return normalizeTaskList(payload);
+}
+
+export async function listSpaceTasks(spaceId, params = {}) {
+  const payload = await apiRequest(`/spaces/${spaceId}/tasks`, { params });
   return normalizeTaskList(payload);
 }
 
@@ -276,7 +286,7 @@ export async function getDashboardTaskCompletion(spaceId) {
 
 export async function getDashboardPriorityBreakdown(spaceId) {
   if (!spaceId) return [];
-  const tasks = await searchTasks({ spaceId, q: "", limit: 100 });
+  const tasks = await listSpaceTasks(spaceId, { limit: 100 });
   const counts = tasks.reduce((accumulator, task) => {
     const key = task.priority || "MEDIUM";
     accumulator[key] = (accumulator[key] || 0) + 1;

@@ -21,6 +21,7 @@ describe('TasksController', () => {
     service = {
       createTask: jest.fn(),
       getBoardTasks: jest.fn(),
+      getSpaceTasks: jest.fn(),
       search: jest.fn(),
       getTaskById: jest.fn(),
       updateTask: jest.fn(),
@@ -90,10 +91,10 @@ describe('TasksController', () => {
 
   describe('search()', () => {
     it('UT-TASK-CTRL-003: should perform full-text search with offset calculations', async () => {
-      const pagination = { page: 2, limit: 15 };
+      const filters = { q: 'query-term', spaceId: 'space-1', page: '2', limit: '15' };
       service.search.mockResolvedValue({ data: [{ id: 'task-1' }], total: 30 } as any);
 
-      const result = await controller.search('query-term', 'space-1', pagination);
+      const result = await controller.search(filters);
 
       expect(service.search).toHaveBeenCalledWith('query-term', 'space-1', 15, 15);
       expect(result).toEqual({
@@ -103,6 +104,25 @@ describe('TasksController', () => {
           limit: 15,
           total: 30,
           totalPages: 2,
+        },
+      });
+    });
+  });
+
+  describe('getBySpace()', () => {
+    it('UT-TASK-CTRL-003B: should return paginated list of space tasks', async () => {
+      service.getSpaceTasks.mockResolvedValue({ data: [{ id: 'task-1' }], total: 1 } as any);
+
+      const result = await controller.getBySpace('space-1', { page: '1', limit: '20' });
+
+      expect(service.getSpaceTasks).toHaveBeenCalledWith('space-1', 1, 20);
+      expect(result).toEqual({
+        data: [{ id: 'task-1' }],
+        meta: {
+          page: 1,
+          limit: 20,
+          total: 1,
+          totalPages: 1,
         },
       });
     });

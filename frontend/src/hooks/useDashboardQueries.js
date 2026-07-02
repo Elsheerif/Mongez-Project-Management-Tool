@@ -42,7 +42,7 @@ export function useDashboardAnalyticsQuery(spaceId) {
         analyticsService.getSlaMetrics({ spaceId }).catch(() => ({})),
         analyticsService.getWorkflowAnalytics({ spaceId }).catch(() => ({})),
         analyticsService.getApproverPerformance({ spaceId }).catch(() => []),
-        tasksService.searchTasks("", spaceId, { limit: 200 }).then((tasks) =>
+        tasksService.listSpaceTasks(spaceId, { limit: 200 }).then((tasks) =>
           tasks
             .filter((task) => {
               if (!task?.dueDate) return false;

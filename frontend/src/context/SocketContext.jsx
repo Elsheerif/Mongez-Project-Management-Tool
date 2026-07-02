@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { io } from "socket.io-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { getAccessToken } from "../services/api/tokenService";
+import { refreshAuthTokens } from "../services/api/apiClient";
 import { showToastBridge } from "./ToastContext";
 import i18n from "../i18n";
 
@@ -18,6 +19,23 @@ const SocketContext = createContext({
   sendTypingStatus: () => {},
 });
 
+const getJwtPayload = (token) => {
+  try {
+    const payload = token?.split(".")?.[1];
+    if (!payload) return null;
+    const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(window.atob(normalized));
+  } catch {
+    return null;
+  }
+};
+
+const isTokenExpiredOrStale = (token) => {
+  const payload = getJwtPayload(token);
+  if (!payload?.exp) return false;
+  return payload.exp * 1000 <= Date.now() + 30000;
+};
+
 export const SocketProvider = ({ children }) => {
   const [socket, setSocket] = useState(null);
   const [isConnected, setIsConnected] = useState(false);
@@ -28,22 +46,42 @@ export const SocketProvider = ({ children }) => {
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    const token = getAccessToken();
-    if (!token) {
+    let isDisposed = false;
+    let socketInstance = null;
+    let heartbeatInterval = null;
+    let socketAuthRefreshAttempted = false;
+
+    const disconnectCurrentSocket = () => {
       if (socketRef.current) {
         socketRef.current.disconnect();
         socketRef.current = null;
         setSocket(null);
         setIsConnected(false);
       }
-      return;
-    }
+    };
 
-    const socketUrl = import.meta.env.VITE_WS_URL || window.location.origin;
+    const resolveSocketToken = async () => {
+      const token = getAccessToken();
+      if (!token) return null;
+      if (!isTokenExpiredOrStale(token)) return token;
 
-    // Connect to /ws namespace on the backend
-    const socketInstance = io(`${socketUrl}/ws`, {
-      auth: { token },
+      const refreshed = await refreshAuthTokens();
+      return refreshed.accessToken;
+    };
+
+    const connectSocket = async () => {
+      const token = await resolveSocketToken();
+      if (isDisposed) return;
+      if (!token) {
+        disconnectCurrentSocket();
+        return;
+      }
+
+      const socketUrl = import.meta.env.VITE_WS_URL || window.location.origin;
+
+      // Connect to /ws namespace on the backend
+      socketInstance = io(`${socketUrl}/ws`, {
+        auth: { token },
       transports: ["websocket"],
       autoConnect: true,
       reconnection: true,
@@ -69,9 +107,28 @@ export const SocketProvider = ({ children }) => {
       console.log("Socket.io disconnected");
     });
 
+    socketInstance.on("connect_error", async (error) => {
+      if (socketAuthRefreshAttempted || !/auth|jwt|token/i.test(error?.message || "")) {
+        return;
+      }
+
+      socketAuthRefreshAttempted = true;
+      try {
+        const refreshed = await refreshAuthTokens();
+        socketInstance.auth = { token: refreshed.accessToken };
+        socketInstance.connect();
+      } catch {
+        disconnectCurrentSocket();
+      }
+    });
+
+    socketInstance.io.on("reconnect_attempt", () => {
+      socketInstance.auth = { token: getAccessToken() };
+    });
+
     // Heartbeat interval to keep user presence alive in Redis
     // Backend expects heartbeat events every 30 seconds (Redis TTL is 90-180s)
-    const heartbeatInterval = setInterval(() => {
+    heartbeatInterval = setInterval(() => {
       if (socketInstance.connected) {
         socketInstance.emit("heartbeat");
       }
@@ -276,15 +333,25 @@ export const SocketProvider = ({ children }) => {
 
     socketRef.current = socketInstance;
     setSocket(socketInstance);
+    };
+
+    connectSocket().catch(() => {
+      disconnectCurrentSocket();
+    });
 
     return () => {
-      clearInterval(heartbeatInterval);
+      isDisposed = true;
+      if (heartbeatInterval) {
+        clearInterval(heartbeatInterval);
+      }
       
       // Clear typing timeouts
       Object.values(typingTimeoutsRef.current).forEach(clearTimeout);
       typingTimeoutsRef.current = {};
 
-      socketInstance.disconnect();
+      if (socketInstance) {
+        socketInstance.disconnect();
+      }
       if (socketRef.current === socketInstance) {
         socketRef.current = null;
       }

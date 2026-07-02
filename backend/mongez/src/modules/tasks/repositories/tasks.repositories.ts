@@ -89,6 +89,24 @@ export class TaskRepository {
     return { data, total };
   }
 
+  async findBySpace(spaceId: string, page = 1, limit = 50) {
+    const pageNum = Number(page || 1);
+    const limitNum = Number(limit || 50);
+    const skip = (pageNum - 1) * limitNum;
+    const where: Prisma.TaskWhereInput = {
+      board: { department: { spaceId } },
+      isArchived: false,
+      deletedAt: null,
+    };
+
+    const [data, total] = await Promise.all([
+      this.prisma.task.findMany({ where, skip, take: limitNum, include: this.TASK_INCLUDE }),
+      this.prisma.task.count({ where }),
+    ]);
+
+    return { data, total };
+  }
+
   async create(dto: CreateTaskDto, spaceId: string, prefix: string, identifierService: IdentifierService, creatorId: string) {
     return this.prisma.$transaction(async (tx) => {
       const lastTask = await tx.task.findFirst({

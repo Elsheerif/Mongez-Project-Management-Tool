@@ -183,6 +183,12 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
       await this.cacheService.set(`user:${payload.sub}:last_seen`, new Date().toISOString(), 90);
 
     } catch (err: unknown) {
+      if ((err as any)?.name === 'TokenExpiredError') {
+        this.logger.warn('Socket connection rejected: access token expired');
+        client.disconnect();
+        return;
+      }
+
       this.logger.error(
         'Socket connection auth/setup failed',
         err instanceof Error ? err.stack : String(err)

@@ -133,12 +133,31 @@ describe('NotificationProcessor', () => {
       expect(notificationsService.createAndNotify).not.toHaveBeenCalled();
     });
 
-    it('should skip when payload is missing or has no eventId', async () => {
-      const jobMissingPayload = makeJob({ ...baseEvent, payload: {} });
+    it('should skip when payload is missing', async () => {
+      const jobMissingPayload = makeJob({ ...baseEvent, payload: undefined });
 
       await processor.handleProcessEvent(jobMissingPayload);
 
       expect(notificationsService.createAndNotify).not.toHaveBeenCalled();
+    });
+
+    it('should use the outbox id for idempotency when payload has no eventId', async () => {
+      const eventWithoutPayloadId = {
+        ...baseEvent,
+        payload: {
+          spaceId: 'space-1',
+          assigneeId: 'user-1',
+        },
+      };
+
+      await processor.handleProcessEvent(makeJob(eventWithoutPayloadId));
+
+      expect(notificationsService.createAndNotify).toHaveBeenCalled();
+      expect(cacheService.set).toHaveBeenCalledWith(
+        'idempotency:notification:event-1',
+        true,
+        86400,
+      );
     });
 
     it('UT-NOTIF-PROC-002: should process event for online user via WebSocket and bypass suppression for CRITICAL priority', async () => {

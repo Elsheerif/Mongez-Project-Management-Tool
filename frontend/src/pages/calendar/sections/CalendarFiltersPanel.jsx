@@ -99,7 +99,7 @@ export default function CalendarFiltersPanel({
   };
 
   return (
-    <div className="rounded-[28px] border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)]">
+    <div className="rounded-[28px] border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] dark:border-slate-700 dark:bg-slate-800">
       <div className="mb-4 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         <div
           className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start"
@@ -149,7 +149,7 @@ export default function CalendarFiltersPanel({
                 }))
               }
               placeholder={preferences?.holidayCountry || ""}
-              className={`w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-[13px] uppercase text-slate-700 outline-none transition focus:border-sky-300 focus:bg-white ${isRTL ? "text-right" : "text-left"}`}
+              className={`w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-[13px] uppercase text-slate-700 outline-none transition focus:border-sky-300 focus:bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:focus:border-sky-500/40 dark:focus:bg-slate-800 ${isRTL ? "text-right" : "text-left"}`}
             />
           </div>
 
@@ -164,14 +164,14 @@ export default function CalendarFiltersPanel({
             <button
               type="button"
               onClick={onUseActiveWorkspace}
-              className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[12px] font-semibold text-slate-600 transition hover:border-sky-300 hover:text-sky-600"
+              className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[12px] font-semibold text-slate-600 transition hover:border-sky-300 hover:text-sky-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-sky-500/40 dark:hover:text-sky-300"
             >
               {t("calendar.filters.useActive")}
             </button>
             <button
               type="button"
               onClick={onClearFilters}
-              className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[12px] font-semibold text-slate-600 transition hover:border-sky-300 hover:text-sky-600"
+              className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[12px] font-semibold text-slate-600 transition hover:border-sky-300 hover:text-sky-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-sky-500/40 dark:hover:text-sky-300"
             >
               {t("calendar.filters.reset")}
             </button>
