@@ -7,9 +7,9 @@ import ChartCard from '../../components/reports/ChartCard';
 import AreaTooltip from '../../components/reports/AreaToolTip';
 import { useCumulativeFlow } from "../../hooks/api/useAnalytics";
 
-const CumulativeFlowChart = ({ spaceId, period }) => {
+const CumulativeFlowChart = ({ filters }) => {
   const { t } = useTranslation();
-  const { data: flowData = [] } = useCumulativeFlow(spaceId, period);
+  const { data: flowData = [] } = useCumulativeFlow(filters);
 
   return (
     <ChartCard title={t("reportsPage.cumulativeFlow")}>

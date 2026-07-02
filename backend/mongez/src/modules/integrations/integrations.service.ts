@@ -47,7 +47,11 @@ export class IntegrationsService {
   private getOAuthClient() {
     const clientId = this.config.get<string>('GOOGLE_CLIENT_ID') || 'mock-client-id';
     const clientSecret = this.config.get<string>('GOOGLE_CLIENT_SECRET') || 'mock-client-secret';
-    const redirectUrl = this.config.get<string>('GOOGLE_DRIVE_CALLBACK_URL') || 'http://localhost:3000/api/v1/integrations/google/callback';
+    const redirectUrl =
+      this.config.get<string>('GOOGLE_DRIVE_CALLBACK_URL') ||
+      this.config.get<string>('auth.google.callbackUrl') ||
+      this.config.get<string>('GOOGLE_CALLBACK_URL') ||
+      'http://localhost:3000/api/v1/auth/google/callback';
     return new google.auth.OAuth2(clientId, clientSecret, redirectUrl);
   }
 

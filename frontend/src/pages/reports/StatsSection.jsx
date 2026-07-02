@@ -2,9 +2,9 @@ import { useTranslation } from "react-i18next";
 import MetricCard from "../../components/reports/MetricCard";
 import { useDashboardStats } from "../../hooks/api/useAnalytics";
 
-const StatsSection = ({spaceId}) => {
+const StatsSection = ({ filters }) => {
   const { t } = useTranslation();
-  const {data: metrics, isLoading, error} = useDashboardStats(spaceId);
+  const { data: metrics, isLoading, error } = useDashboardStats(filters);
   let rawMetrics = [];
   if (metrics) {
     if (metrics.healthScore) {

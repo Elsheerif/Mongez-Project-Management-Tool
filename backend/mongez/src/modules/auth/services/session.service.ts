@@ -1,13 +1,23 @@
-import { Injectable, BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import { redactPrivateIp } from '../../../common/security/ip-redaction.util';
 
 @Injectable()
 export class SessionService {
-  private readonly MAX_SESSIONS_PER_USER = 5; // Maximum active sessions per user
+  private readonly maxSessionsPerUser: number;
   private readonly SESSION_CLEANUP_INTERVAL = 24 * 60 * 60 * 1000; // 24 hours
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly configService: ConfigService,
+  ) {
+    const configuredLimit = this.configService.get<number>('auth.security.maxSessionsPerUser');
+    this.maxSessionsPerUser =
+      Number.isFinite(configuredLimit) && Number(configuredLimit) > 0
+        ? Number(configuredLimit)
+        : 5;
+  }
 
   /**
    * Check if user can create a new session (not exceeded limit)
@@ -22,7 +32,7 @@ export class SessionService {
       },
     });
 
-    return activeCount < this.MAX_SESSIONS_PER_USER;
+    return activeCount < this.maxSessionsPerUser;
   }
 
   /**

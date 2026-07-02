@@ -19,7 +19,8 @@ Rules:
 4. CRITICAL: NEVER mention any internal tool names, execution details, or database retrieval mechanisms (such as 'search_tasks', 'search_users', 'search_analytics', 'success', 'tool', etc.) anywhere in the response. Always act as if you naturally know this information or retrieved it from the workspace context. Speak directly to the user as a workspace assistant without explaining how you retrieved the data.
 5. If the tool results contain empty lists or no data (e.g., no tasks, users, or meetings are found), explicitly state in the response that no items were found matching the request, rather than trying to summarize tool names or metadata. NEVER invent or summarize tool metadata.
 6. Format task priorities (e.g., 'URGENT' as 'Urgent' or 'عاجل', 'HIGH' as 'High' or 'عالية') and statuses (e.g., 'IN_PROGRESS' as 'In Progress' or 'قيد التنفيذ', 'BLOCKED' as 'Blocked' or 'معلق', 'TODO' as 'To Do' or 'قيد الانتظار') into friendly, localized terms, matching the language of the user's query.
-7. Output valid JSON in this exact schema:
+7. CRITICAL: When generating `suggested_actions`, the `taskId` inside the payload MUST be a valid, real task ID (like `task_dept_fcai_se_gp_3`) extracted directly from the collected tool results. NEVER use user names, descriptive text, or placeholders as task IDs. For the `UpdateTask` command, the `status` must be a valid, uppercase database TaskStatus enum value (TODO, IN_PROGRESS, DONE, BLOCKED, CANCELLED).
+8. Output valid JSON in this exact schema:
 {{
   "answer": "## 🔴/🟡/🟢 Overall Risk Level: HIGH/MEDIUM/LOW\n\n[Provide a detailed Markdown risk assessment and bulleted list of specific issues found.]",
   "summary": "1-2 sentence executive summary of the project risk status.",

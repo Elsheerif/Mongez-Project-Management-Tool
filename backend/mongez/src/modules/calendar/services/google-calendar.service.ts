@@ -25,10 +25,16 @@ export class GoogleCalendarService {
   private getOAuth2Client(redirectUri?: string): GoogleOAuth2Client {
     const clientId = this.config.get<string>('auth.google.clientId') || process.env.GOOGLE_CLIENT_ID;
     const clientSecret = this.config.get<string>('auth.google.clientSecret') || process.env.GOOGLE_CLIENT_SECRET;
-    const callbackUrl = redirectUri || this.config.get<string>('auth.google.callbackUrl') || 'http://localhost:3000/api/calendar/google/callback';
+    // Use dedicated calendar callback URL (separate from the auth/sign-in callback)
+    const callbackUrl =
+      redirectUri ||
+      process.env.GOOGLE_CALENDAR_CALLBACK_URL ||
+      this.config.get<string>('auth.google.calendarCallbackUrl') ||
+      'http://localhost:3000/api/v1/calendar/google/callback';
     
     return new google.auth.OAuth2(clientId, clientSecret, callbackUrl);
   }
+
 
   async getAuthenticatedClient(userId: string, spaceId: string): Promise<GoogleOAuth2Client> {
     const sync = await this.repo.getGoogleSync(userId, spaceId);

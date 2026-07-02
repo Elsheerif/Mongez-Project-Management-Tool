@@ -1,18 +1,27 @@
 import { IsOptional, IsInt, Min, Max } from 'class-validator';
 import { Transform } from 'class-transformer';
 
+function parseOptionalInt(value: unknown, fallback: number) {
+  if (value === undefined || value === null || value === '') {
+    return fallback;
+  }
+
+  const parsed = parseInt(String(value), 10);
+  return Number.isNaN(parsed) ? value : parsed;
+}
+
 export class PaginationDto {
   @IsOptional()
-  @Transform(({ value }) => parseInt(value, 10))
+  @Transform(({ value }) => parseOptionalInt(value, 1))
   @IsInt()
   @Min(1)
   page: number = 1;
 
   @IsOptional()
-  @Transform(({ value }) => parseInt(value, 10))
+  @Transform(({ value }) => parseOptionalInt(value, 20))
   @IsInt()
   @Min(1)
-  @Max(100)
+  @Max(500)
   limit: number = 20;
 }
 

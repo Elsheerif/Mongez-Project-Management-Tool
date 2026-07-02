@@ -1,59 +1,75 @@
 import { useQuery } from '@tanstack/react-query';
 import analyticsService from '../../services/api/analyticsService';
 
-export const useDashboardStats = (spaceId, period = "month") => {
-  return useQuery({
-    queryKey: ['SpaceAnalytics', spaceId, 'stats', period],
-    queryFn: () => analyticsService.getDashboardStats(spaceId, period),
-    enabled: !!spaceId,
-    staleTime: 1000 * 60 * 5,
-  })
-}
+const analyticsEnabled = (filters) => Boolean(filters?.spaceId);
 
-export const useCompletion = (spaceId, period = "month") => {
+export const useDashboardStats = (filters) => {
   return useQuery({
-    queryKey: ["SpaceAnalytics", spaceId, "task-completion", period],
-    queryFn: () => analyticsService.getDashboardTaskCompletion(spaceId, period),
-    enabled: !!spaceId,
+    queryKey: ['SpaceAnalytics', filters, 'stats'],
+    queryFn: () => analyticsService.getDashboardStats(filters),
+    enabled: analyticsEnabled(filters),
     staleTime: 1000 * 60 * 5,
   });
 };
 
-export const usePriorityBreakdown = (spaceId, period = "month") => {
+export const useCompletion = (filters) => {
   return useQuery({
-    queryKey: ["SpaceAnalytics", spaceId, "priority-breakdown", period],
+    queryKey: ['SpaceAnalytics', filters, 'task-completion'],
+    queryFn: () => analyticsService.getDashboardTaskCompletion(filters),
+    enabled: analyticsEnabled(filters),
+    staleTime: 1000 * 60 * 5,
+  });
+};
+
+export const usePriorityBreakdown = (filters) => {
+  return useQuery({
+    queryKey: ['SpaceAnalytics', filters, 'priority-breakdown'],
     queryFn: async () => {
-      const data = await analyticsService.getDashboardPriorityBreakdown(spaceId, period);
+      const data = await analyticsService.getDashboardPriorityBreakdown(filters);
       return Array.isArray(data) ? data : [];
     },
-    enabled: !!spaceId,
+    enabled: analyticsEnabled(filters),
     staleTime: 1000 * 60 * 5,
   });
 };
 
-export const useCumulativeFlow = (spaceId, period = "month") => {
+export const useCumulativeFlow = (filters) => {
   return useQuery({
-    queryKey: ["SpaceAnalytics", spaceId, "cumulative-flow", period],
-    queryFn: () => analyticsService.getDashboardFlow(spaceId, period),
-    enabled: !!spaceId,
+    queryKey: ['SpaceAnalytics', filters, 'cumulative-flow'],
+    queryFn: () => analyticsService.getDashboardFlow(filters),
+    enabled: analyticsEnabled(filters),
     staleTime: 1000 * 60 * 5,
   });
 };
 
-export const useTopPerformers = (spaceId, period = "month") => {
+export const useTopPerformers = (filters) => {
   return useQuery({
-    queryKey: ["SpaceAnalytics", spaceId, "top-performers", period],
-    queryFn: () => analyticsService.getDashboardPerformers(spaceId, period),
-    enabled: !!spaceId,
+    queryKey: ['SpaceAnalytics', filters, 'top-performers'],
+    queryFn: () => analyticsService.getDashboardPerformers(filters),
+    enabled: analyticsEnabled(filters),
     staleTime: 1000 * 60 * 5,
   });
 };
 
-export const useAiInsights = (spaceId, period = "month") => {
+export const useAiInsights = (filters) => {
   return useQuery({
-    queryKey: ["SpaceAnalytics", spaceId, "ai-insights", period],
-    queryFn: () => analyticsService.getDashboardInsights(spaceId, period),
-    enabled: !!spaceId,
+    queryKey: ['SpaceAnalytics', filters, 'ai-insights'],
+    queryFn: () => analyticsService.getDashboardInsights(filters),
+    enabled: analyticsEnabled(filters),
     staleTime: 1000 * 60 * 5,
+  });
+};
+
+export const useReportMembers = (spaceId) => {
+  return useQuery({
+    queryKey: ['SpaceAnalytics', spaceId, 'members'],
+    queryFn: () => analyticsService.getDashboardTeamLoad({ spaceId, period: 'month' }),
+    enabled: Boolean(spaceId),
+    staleTime: 1000 * 60 * 5,
+    select: (members) =>
+      (members || []).map((member) => ({
+        id: member.id || member.userId,
+        name: member.name || 'Unknown',
+      })),
   });
 };

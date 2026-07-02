@@ -8,12 +8,11 @@ import PasswordInput from "../../shared/PasswordInput";
 import SocialAuthButtons from "../../shared/SocialAuthButtons";
 import { useLocaleDirection } from "../../../../hooks/useLocaleDirection";
 
-const AccountStep = ({ values, onChange, onNext, submitError = "" }) => {
+const AccountStep = ({ values, onChange, onNext, submitError = "", loading = false }) => {
   const { t } = useTranslation();
   const { isRTL } = useLocaleDirection();
   const [errors, setErrors] = useState({});
   const [touched, setTouched] = useState({});
-  const [isLoading] = useState(false);
   const passwordRuleLabels = t("registerUi.account.passwordRules", { returnObjects: true });
 
   const passwordRequirements = [
@@ -185,8 +184,8 @@ const AccountStep = ({ values, onChange, onNext, submitError = "" }) => {
 
         <AuthErrorMessage>{submitError || errors.submit}</AuthErrorMessage>
 
-        <AuthButton onClick={handleContinue} disabled={isLoading} className={isRTL ? "flex-row-reverse" : ""}>
-          {isLoading ? (
+        <AuthButton onClick={handleContinue} disabled={loading} className={isRTL ? "flex-row-reverse" : ""}>
+          {loading ? (
             <>
               <FaSpinner className="animate-spin text-[10px]" />
               {t("registerUi.account.creating")}

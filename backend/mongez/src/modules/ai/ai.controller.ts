@@ -33,7 +33,7 @@ import { UpdateMemoryProfileDto } from './dto/memory-profile.dto';
  * Rate limited to prevent abuse (configured via ai.rateLimitPerMinute).
  */
 @Controller('ai')
-@UseGuards(JwtAuthGuard, AiRateLimitGuard)
+@UseGuards(JwtAuthGuard)
 export class AIController {
   constructor(
     private readonly aiService: AIService,
@@ -64,7 +64,7 @@ export class AIController {
   /** POST /ai/chat — Send a message, receive AI response (blocking) */
   @Post('chat')
   @RequiresFeature('AI_CHAT')
-  @UseGuards(SubscriptionGateGuard)
+  @UseGuards(SubscriptionGateGuard, AiRateLimitGuard)
   @HttpCode(HttpStatus.OK)
   async chat(@Body() dto: ChatDto, @Req() req: Request) {
     const userId = (req as any).user?.userId;
@@ -78,7 +78,7 @@ export class AIController {
    */
   @Post('chat/stream')
   @RequiresFeature('AI_CHAT')
-  @UseGuards(SubscriptionGateGuard)
+  @UseGuards(SubscriptionGateGuard, AiRateLimitGuard)
   async chatStream(
     @Body() dto: ChatDto,
     @Req() req: Request,
@@ -131,7 +131,7 @@ export class AIController {
   /** POST /ai/risk/analyze — Trigger risk analysis for a space/board */
   @Post('risk/analyze')
   @RequiresFeature('AI_RISK_SCAN')
-  @UseGuards(SubscriptionGateGuard)
+  @UseGuards(SubscriptionGateGuard, AiRateLimitGuard)
   @HttpCode(HttpStatus.OK)
   async analyzeRisk(@Body() dto: RiskAnalysisDto, @Req() req: Request) {
     const userId = (req as any).user?.userId;
@@ -143,7 +143,7 @@ export class AIController {
   /** POST /ai/report/generate — Generate a project report */
   @Post('report/generate')
   @RequiresFeature('AI_REPORTS')
-  @UseGuards(SubscriptionGateGuard)
+  @UseGuards(SubscriptionGateGuard, AiRateLimitGuard)
   @HttpCode(HttpStatus.OK)
   async generateReport(@Body() dto: ReportDto, @Req() req: Request) {
     const userId = (req as any).user?.userId;

@@ -136,9 +136,10 @@ apiClient.interceptors.response.use(
       }
     }
 
-    // Handle 403 errors for unsafe methods - re-fetch CSRF and retry once
+    // Handle 400 and 403 errors for unsafe methods — either can come from CSRF
+    // validation failure (CsrfGuard throws BadRequestException→400)
     if (
-      error.response?.status === 403 &&
+      (error.response?.status === 403 || error.response?.status === 400) &&
       originalRequest &&
       !originalRequest._csrfRetry &&
       unsafeMethods.has(originalRequest.method?.toLowerCase())

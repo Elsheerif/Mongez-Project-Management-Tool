@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useLocaleDirection } from "../../hooks/useLocaleDirection";
 import { queueAiLaunchDraft } from "../../lib/aiLauncher";
+import MongezAIIcon from "../ui/MongezAIIcon";
 
 const AISidebar = ({ open, onClose }) => {
   const [inputVal, setInputVal] = useState("");
@@ -89,7 +90,7 @@ const AISidebar = ({ open, onClose }) => {
       >
         <div className={`flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-700 ${isRTL ? "flex-row-reverse" : ""}`}>
           <div className={`flex items-center gap-2 ${isRTL ? "flex-row-reverse" : ""}`}>
-            <i className="fa-solid fa-robot text-indigo-500" />
+            <MongezAIIcon className="text-[14px]" aria-hidden="true" />
             <span className="text-[14px] font-bold text-slate-800 dark:text-slate-100">{t("aiPreview.title")}</span>
           </div>
           <button

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import MongezAIIcon from "../../components/ui/MongezAIIcon";
 
 function preprocessMessageContent(text) {
   if (!text) {
@@ -215,7 +216,7 @@ function MarkdownRenderer({ content }) {
 
             let icon = null;
             if (text.toLowerCase().includes("executive summary") || text.toLowerCase().includes("summary")) {
-              icon = <i className={`fa-solid fa-robot shrink-0 text-indigo-500 ${isRTL ? "ml-2" : "mr-2"}`} />;
+              icon = <MongezAIIcon className={`shrink-0 text-[1em] ${isRTL ? "ml-2" : "mr-2"}`} aria-hidden="true" />;
             } else if (text.toLowerCase().includes("insights") || text.toLowerCase().includes("metrics")) {
               icon = <i className={`fa-solid fa-chart-line shrink-0 text-emerald-500 ${isRTL ? "ml-2" : "mr-2"}`} />;
             } else if (text.toLowerCase().includes("risks") || text.toLowerCase().includes("blockers")) {

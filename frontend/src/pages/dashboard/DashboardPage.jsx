@@ -5,6 +5,7 @@ import { useAppContext } from "../AppContext";
 import { useDashboardAnalyticsQuery } from "../../hooks/useDashboardQueries";
 import { useLocaleDirection } from "../../hooks/useLocaleDirection";
 import analyticsService from "../../services/api/analyticsService";
+import MongezAIIcon from "../../components/ui/MongezAIIcon";
 
 const CHART_COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444"]; // Replaced CSS variables with clean baseline theme hexes
 
@@ -507,7 +508,7 @@ function DashboardPage() {
         {/* AI Smart Insights Section */}
         <section className="mb-8">
           <h2 className="flex items-center gap-2 text-md font-bold text-slate-800 dark:text-slate-200 mb-4">
-            <i className="fa-solid fa-robot text-purple-500" />
+            <MongezAIIcon className="text-[1rem]" aria-hidden="true" />
             {t("dashboard.aiInsights")}
             <span className={`${isRTL ? "mr-1" : "ml-1"} text-[11px] font-medium text-slate-400 dark:text-slate-500`}>
               {t("dashboard.liveMetrics")}

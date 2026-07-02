@@ -3,10 +3,10 @@ import InsightCard from "../../components/reports/InsightCard";
 import useLocaleDirection from "../../hooks/useLocaleDirection";
 import { useAiInsights } from "../../hooks/api/useAnalytics";
 
-const AIInsightsPanel = ({ spaceId, period }) => {
+const AIInsightsPanel = ({ filters }) => {
   const { t } = useTranslation();
   const { dir } = useLocaleDirection();
-  const { data: insights = [] } = useAiInsights(spaceId, period);
+  const { data: insights = [] } = useAiInsights(filters);
 
   if (!insights.length) return null;
 

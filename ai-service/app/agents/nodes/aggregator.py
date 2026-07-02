@@ -97,6 +97,47 @@ Rules:
 Output ONLY the JSON. No other text. Do not wrap in markdown tags."""
 
 
+def normalize_action_payload(action: dict, space_id: str) -> dict:
+    """Normalize the LLM suggested action payload to match NestJS expectations."""
+    cmd = (action.get("command_type") or action.get("commandType") or "").upper()
+    payload = action.get("payload") or {}
+    
+    # Ensure spaceId is set in payload
+    if "spaceId" not in payload and "space_id" not in payload:
+        payload["spaceId"] = space_id
+        
+    if cmd in ("CREATETASK", "CREATE_TASK"):
+        # NestJS expects payload.taskDto and payload.spaceId
+        if "taskDto" not in payload:
+            task_dto = {}
+            if "title" in payload:
+                task_dto["title"] = payload["title"]
+            elif "taskTitle" in payload:
+                task_dto["title"] = payload["taskTitle"]
+            else:
+                task_dto["title"] = "AI Proposed Task"
+                
+            task_dto["description"] = payload.get("description") or payload.get("body") or ""
+            task_dto["boardId"] = payload.get("boardId") or payload.get("board_id")
+            task_dto["priority"] = (payload.get("priority") or "MEDIUM").upper()
+            payload["taskDto"] = task_dto
+            
+    elif cmd in ("ASSIGNTASK", "REASSIGN_TASK", "ASSIGN_TASK"):
+        # Ensure taskId and assigneeId are set
+        if "assigneeId" not in payload and "newAssigneeId" not in payload:
+            uid = payload.get("userId") or payload.get("user_id") or payload.get("assignTo")
+            if uid:
+                payload["assigneeId"] = uid
+                payload["newAssigneeId"] = uid
+                
+    elif cmd in ("UPDATETASK", "UPDATE_TASK", "UPDATE_TASK_STATUS"):
+        # Ensure newStatus is set
+        if "newStatus" not in payload and "status" in payload:
+            payload["newStatus"] = payload["status"]
+            
+    return payload
+
+
 async def aggregator_node(state: MongezAgentState) -> dict:
     """Aggregator Node — synthesizes the final response in a single LLM invocation."""
     from app.dependencies import llm_client, nestjs_client, get_prompt_loader
@@ -373,7 +414,8 @@ async def aggregator_node(state: MongezAgentState) -> dict:
         from app.utils.json_parser import safe_json_parse_with_answer
         parsed = safe_json_parse_with_answer(content)
         
-        # Map actions key correctly to actions metadata, only if explicitly requested by action keywords
+        # Propose suggested actions via NestJS client in parallel to get valid database IDs,
+        # but only if explicitly requested by action keywords in the user query (behavioral contract).
         actions = []
         query_lower = query.lower()
         explicit_action_keywords = [
@@ -383,13 +425,34 @@ async def aggregator_node(state: MongezAgentState) -> dict:
             "تعملي", "سوي", "اضف", "أضف", "ضيف", "سجل", "حدث", "تحديث", "عين", "اسند", "أسند",
             "تذكير", "تاسك جديدة", "مهمة جديدة"
         ]
-        if any(keyword in query_lower for keyword in explicit_action_keywords):
-            for act in parsed.get("suggested_actions", []):
-                actions.append({
-                    "commandType": act.get("command_type") or act.get("commandType"),
-                    "payload": act.get("payload", {}),
+        suggested = parsed.get("suggested_actions", [])
+        if suggested and space_id and any(keyword in query_lower for keyword in explicit_action_keywords):
+            actions_to_propose = []
+            for act in suggested:
+                normalized_payload = normalize_action_payload(act, space_id)
+                actions_to_propose.append({
+                    "command_type": act.get("command_type") or act.get("commandType"),
+                    "payload": normalized_payload,
                     "reason": act.get("reason", "")
                 })
+
+            if actions_to_propose:
+                propose_calls = [
+                    nestjs_client.propose_action(trace_id, space_id, act)
+                    for act in actions_to_propose
+                ]
+                proposed_results = await asyncio.gather(*propose_calls, return_exceptions=True)
+
+                for act, res in zip(actions_to_propose, proposed_results):
+                    if isinstance(res, Exception):
+                        logger.error("Failed to propose action in aggregator: %s", res)
+                    else:
+                        actions.append({
+                            "id": res.get("id"),
+                            "commandType": act["command_type"],
+                            "payload": act["payload"],
+                            "reason": act["reason"]
+                        })
 
         return {
             "final_response": parsed.get("answer", ""),
