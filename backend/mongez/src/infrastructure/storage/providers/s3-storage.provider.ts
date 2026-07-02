@@ -12,23 +12,21 @@ export class S3StorageProvider implements StorageProvider {
   private readonly bucket: string;
 
   constructor(private readonly config: ConfigService) {
-    const accountId = this.config.get<string>('R2_ACCOUNT_ID');
-    const accessKeyId = this.config.get<string>('R2_ACCESS_KEY_ID');
-    const secretAccessKey = this.config.get<string>('R2_SECRET_ACCESS_KEY');
-    this.bucket = this.config.get<string>('R2_BUCKET') || 'mongez-files';
-
-    // R2 endpoint format: https://<accountId>.r2.cloudflarestorage.com
-    const endpoint = `https://${accountId}.r2.cloudflarestorage.com`;
+    const endpoint = this.config.get<string>('STORAGE_ENDPOINT') ||
+      (this.config.get<string>('R2_ACCOUNT_ID') ? `https://${this.config.get<string>('R2_ACCOUNT_ID')}.r2.cloudflarestorage.com` : '');
+    const accessKeyId = this.config.get<string>('STORAGE_ACCESS_KEY_ID') || this.config.get<string>('R2_ACCESS_KEY_ID') || '';
+    const secretAccessKey = this.config.get<string>('STORAGE_SECRET_ACCESS_KEY') || this.config.get<string>('R2_SECRET_ACCESS_KEY') || '';
+    this.bucket = this.config.get<string>('STORAGE_BUCKET') || this.config.get<string>('R2_BUCKET') || 'mongez-files';
 
     this.client = new S3Client({
-      endpoint,
-      region: 'auto',
+      endpoint: endpoint || undefined,
+      region: this.config.get<string>('STORAGE_REGION') || 'auto',
       credentials: {
-        accessKeyId: accessKeyId || '',
-        secretAccessKey: secretAccessKey || '',
+        accessKeyId,
+        secretAccessKey,
       },
     });
-    this.logger.log(`S3StorageProvider (R2 compatible) initialized. Endpoint: ${endpoint}, Bucket: ${this.bucket}`);
+    this.logger.log(`S3StorageProvider (R2 compatible) initialized. Endpoint: ${endpoint || 'default'}, Bucket: ${this.bucket}`);
   }
 
   async upload(key: string, buffer: Buffer, mimeType: string): Promise<StorageUploadResult> {

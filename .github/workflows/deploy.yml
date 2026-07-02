@@ -4,11 +4,6 @@ on:
   push:
     branches: [main]
 
-env:
-  REGISTRY: ghcr.io
-  BACKEND_IMAGE: ghcr.io/${{ github.repository_owner }}/mongez-backend
-  AI_IMAGE: ghcr.io/${{ github.repository_owner }}/mongez-ai-service
-
 jobs:
   # ──────────────────────────────────────────────────────────────────────────
   # JOB 1: Run backend tests (lint + type-check + unit tests)
@@ -75,100 +70,154 @@ jobs:
           NODE_ENV: test
 
   # ──────────────────────────────────────────────────────────────────────────
-  # JOB 2: Build & push Docker images to GHCR
+  # JOB 2: Build & Push Backend Docker Image to Azure Container Registry
   # ──────────────────────────────────────────────────────────────────────────
-  build-and-push:
-    name: 🐳 Build & Push Images
+  build-backend:
+    name: 🐳 Build & Push Backend
     needs: test-backend
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-
     steps:
       - uses: actions/checkout@v4
 
-      - name: Log in to GitHub Container Registry
+      - name: Log in to Azure Container Registry
         uses: docker/login-action@v3
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          registry: ${{ secrets.ACR_LOGIN_SERVER }}
+          username: ${{ secrets.ACR_USERNAME }}
+          password: ${{ secrets.ACR_PASSWORD }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      # ── Backend ──
-      - name: Build & push Backend image
+      - name: Build and push NestJS image
         uses: docker/build-push-action@v6
         with:
           context: backend/mongez
           push: true
           tags: |
-            ${{ env.BACKEND_IMAGE }}:latest
-            ${{ env.BACKEND_IMAGE }}:${{ github.sha }}
+            ${{ secrets.ACR_LOGIN_SERVER }}/mongez-backend:latest
+            ${{ secrets.ACR_LOGIN_SERVER }}/mongez-backend:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      # ── AI Service ──
-      - name: Build & push AI Service image
+  # ──────────────────────────────────────────────────────────────────────────
+  # JOB 3: Build & Push AI Service Docker Image to Azure Container Registry
+  # ──────────────────────────────────────────────────────────────────────────
+  build-ai:
+    name: 🐳 Build & Push AI Service
+    needs: test-backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to Azure Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ secrets.ACR_LOGIN_SERVER }}
+          username: ${{ secrets.ACR_USERNAME }}
+          password: ${{ secrets.ACR_PASSWORD }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push AI service image
         uses: docker/build-push-action@v6
         with:
           context: ai-service
           push: true
           tags: |
-            ${{ env.AI_IMAGE }}:latest
-            ${{ env.AI_IMAGE }}:${{ github.sha }}
+            ${{ secrets.ACR_LOGIN_SERVER }}/mongez-ai-service:latest
+            ${{ secrets.ACR_LOGIN_SERVER }}/mongez-ai-service:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
   # ──────────────────────────────────────────────────────────────────────────
-  # JOB 3: SSH into DigitalOcean Droplet and deploy
+  # JOB 4: Deploy Frontend to Cloudflare Pages
   # ──────────────────────────────────────────────────────────────────────────
-  deploy:
-    name: 🌊 Deploy to DigitalOcean
-    needs: build-and-push
+  deploy-frontend:
+    name: ⚡ Deploy Frontend
+    needs: test-backend
     runs-on: ubuntu-latest
-    environment: production
-
     steps:
-      - name: Deploy via SSH
-        uses: appleboy/ssh-action@v1.0.3
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
         with:
-          host: ${{ secrets.DO_DROPLET_IP }}
-          username: deploy
-          key: ${{ secrets.DO_DEPLOY_SSH_KEY }}
-          script: |
-            set -e
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
 
-            echo "🔐 Logging in to GHCR..."
-            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+      - name: Install dependencies
+        run: npm ci
+        working-directory: frontend
 
-            echo "⬇️  Pulling latest images..."
-            docker pull ${{ env.BACKEND_IMAGE }}:latest
-            docker pull ${{ env.AI_IMAGE }}:latest
+      - name: Build Frontend
+        run: npm run build
+        working-directory: frontend
+        env:
+          VITE_API_URL: https://api.mongez.me/api/v1
+          VITE_AI_URL: https://ai.mongez.me
+          VITE_WS_URL: wss://api.mongez.me
 
-            echo "🗄️  Running database migrations..."
-            docker run --rm \
-              --env-file /opt/mongez/.env.backend \
-              ${{ env.BACKEND_IMAGE }}:latest \
-              npx prisma migrate deploy
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/pages-action@v1
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          projectName: mongez-frontend
+          directory: frontend/dist
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
 
-            echo "♻️  Restarting services..."
-            cd /opt/mongez
-            docker compose -f docker-compose.prod.yml up -d \
-              --no-deps \
-              --pull never \
-              backend worker ai-service
+  # ──────────────────────────────────────────────────────────────────────────
+  # JOB 5: Deploy Containers to Azure Container Apps
+  # ──────────────────────────────────────────────────────────────────────────
+  deploy-azure:
+    name: 🚀 Deploy Containers to Azure
+    needs: [build-backend, build-ai]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
 
-            echo "⏳ Waiting for services to be healthy..."
-            sleep 20
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-            echo "🏥 Health check..."
-            curl -f http://localhost:3000/api/v1/health || \
-              (echo "❌ Health check failed!" && exit 1)
+      - name: Extract ACR Name
+        id: extract-acr
+        run: |
+          ACR_NAME=$(echo "${{ secrets.ACR_LOGIN_SERVER }}" | cut -d'.' -f1)
+          echo "ACR_NAME=$ACR_NAME" >> $GITHUB_ENV
+          echo "acr_name=$ACR_NAME" >> $GITHUB_OUTPUT
 
-            echo "🧹 Cleaning up old images..."
-            docker image prune -f
+      - name: Deploy API Container App
+        uses: azure/container-apps-deploy-action@v1
+        with:
+          acrName: ${{ env.ACR_NAME }}
+          acrUsername: ${{ secrets.ACR_USERNAME }}
+          acrPassword: ${{ secrets.ACR_PASSWORD }}
+          containerAppName: mongez-api
+          resourceGroup: mongez-rg
+          imageToDeploy: ${{ secrets.ACR_LOGIN_SERVER }}/mongez-backend:latest
 
-            echo "✅ Deployment complete!"
+      - name: Deploy Worker Container App
+        uses: azure/container-apps-deploy-action@v1
+        with:
+          acrName: ${{ env.ACR_NAME }}
+          acrUsername: ${{ secrets.ACR_USERNAME }}
+          acrPassword: ${{ secrets.ACR_PASSWORD }}
+          containerAppName: mongez-worker
+          resourceGroup: mongez-rg
+          imageToDeploy: ${{ secrets.ACR_LOGIN_SERVER }}/mongez-backend:latest
+
+      - name: Deploy AI Container App
+        uses: azure/container-apps-deploy-action@v1
+        with:
+          acrName: ${{ env.ACR_NAME }}
+          acrUsername: ${{ secrets.ACR_USERNAME }}
+          acrPassword: ${{ secrets.ACR_PASSWORD }}
+          containerAppName: mongez-ai
+          resourceGroup: mongez-rg
+          imageToDeploy: ${{ secrets.ACR_LOGIN_SERVER }}/mongez-ai-service:latest

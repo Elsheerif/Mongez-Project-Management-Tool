@@ -10,6 +10,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY pyproject.toml .
 RUN pip install --no-cache-dir .
 
+# ── Prebake sentence-transformers model ──────────────────────────────
+# Downloads and caches the model at BUILD time, not at runtime.
+# Eliminates 30-60s cold start for the first embedding request.
+RUN python -c "\
+from sentence_transformers import SentenceTransformer; \
+SentenceTransformer('all-MiniLM-L6-v2')"
+
 # Copy application source
 COPY . .
 

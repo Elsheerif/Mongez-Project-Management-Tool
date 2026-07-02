@@ -75,7 +75,18 @@ export class AnalyticsService {
       membershipWhere.departmentId = scope.departmentId;
     }
 
-    const [healthScore, taskSummary, memberCount, pendingApprovals, aiUsage] = await Promise.all([
+    const [
+      healthScore,
+      taskSummary,
+      memberCount,
+      pendingApprovals,
+      aiUsage,
+      totalTasks,
+      activeTasks,
+      completedTasks,
+      overdueTasks,
+      budgetRemaining,
+    ] = await Promise.all([
       this.getHealthScore(scope),
       this.getTaskSummary(scope),
       scope.userId

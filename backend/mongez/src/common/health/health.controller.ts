@@ -71,10 +71,12 @@ export class HealthController {
     const storageProvider = this.configService.get<string>('STORAGE_PROVIDER', 'local');
     try {
       if (storageProvider === 's3') {
-        const bucket = this.configService.get<string>('STORAGE_S3_BUCKET');
+        const bucket = this.configService.get<string>('STORAGE_S3_BUCKET') ||
+          this.configService.get<string>('STORAGE_BUCKET') ||
+          this.configService.get<string>('R2_BUCKET');
         if (!bucket) {
           storageStatus = 'unhealthy';
-          storageError = 'STORAGE_S3_BUCKET env variable is missing';
+          storageError = 'STORAGE_S3_BUCKET or STORAGE_BUCKET or R2_BUCKET env variable is missing';
         } else {
           const exists = await this.storageService.exists('healthcheck-test');
           if (!exists) {
