@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
 
+permissions:
+  id-token: write
+  contents: read
+
 jobs:
   # ──────────────────────────────────────────────────────────────────────────
   # JOB 1: Run backend tests (lint + type-check + unit tests)
