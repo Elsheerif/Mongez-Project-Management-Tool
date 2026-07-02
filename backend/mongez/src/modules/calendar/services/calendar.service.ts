@@ -1,16 +1,20 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { CalendarRepository } from '../repositories/calendar.repository';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import { CreateEventDto } from '../dto/create-event.dto';
 import { UpdateEventDto } from '../dto/update-event.dto';
 import { CalendarEventSource } from '@prisma/client';
+import { buildTaskWhere } from '../../analytics/analytics-scope.util';
 
 @Injectable()
 export class CalendarService {
+  private readonly logger = new Logger(CalendarService.name);
+
   constructor(
     private readonly repo: CalendarRepository,
     private readonly prisma: PrismaService,
   ) {}
+
 
   // --- Gregorian ↔ Hijri Umm al-Qura conversion ---
   gregorianToHijri(date: Date): string {
@@ -99,6 +103,8 @@ export class CalendarService {
     filters?: {
       sources?: string[];
       holidayCountry?: string;
+      departmentId?: string;
+      boardId?: string;
     },
   ) {
     // Safely parse dates — fall back to current month window when params are missing or invalid
@@ -112,6 +118,16 @@ export class CalendarService {
       : parsedEnd;
 
     const sources = filters?.sources || ['MONGEZ', 'GOOGLE', 'HOLIDAY', 'MEETING', 'APPROVAL', 'ESCALATION'];
+    const scopedDepartmentId = filters?.departmentId?.trim() || undefined;
+    const scopedBoardId = filters?.boardId?.trim() || undefined;
+    const hasTaskScope = Boolean(scopedDepartmentId || scopedBoardId);
+    const taskScopeWhere = hasTaskScope
+      ? buildTaskWhere({
+          spaceId,
+          departmentId: scopedDepartmentId,
+          boardId: scopedBoardId,
+        })
+      : null;
 
     const feedPromises: Promise<any[]>[] = [];
 
@@ -133,12 +149,14 @@ export class CalendarService {
       feedPromises.push(
         this.prisma.task.findMany({
           where: {
-            board: {
-              department: {
-                spaceId,
+            ...(taskScopeWhere || {
+              board: {
+                department: {
+                  spaceId,
+                },
               },
-            },
-            isArchived: false,
+              isArchived: false,
+            }),
             deletedAt: null,
             OR: [
               { startDate: { gte: startDate, lte: endDate } },
@@ -266,7 +284,44 @@ export class CalendarService {
 
       feedPromises.push(
         Promise.all(
-          years.map((year) => this.repo.getHolidays(holidayCountry, year)),
+          years.map(async (year) => {
+            let cache = await this.repo.getHolidays(holidayCountry, year);
+
+            // Fallback: if no cached data, fetch live from date.nager.at and persist
+            if (!cache) {
+              try {
+                const holidays = await new Promise<Array<{ date: string; name: string }>>((resolve, reject) => {
+                  const https = require('https');
+                  const url = `https://date.nager.at/api/v3/PublicHolidays/${year}/${holidayCountry}`;
+                  const req = https.get(url, (res: any) => {
+                    if (res.statusCode !== 200) { reject(new Error(`HTTP ${res.statusCode}`)); return; }
+                    let data = '';
+                    res.on('data', (chunk: any) => { data += chunk; });
+                    res.on('end', () => {
+                      try {
+                        const raw = JSON.parse(data) as Array<{ date: string; localName: string; name: string }>;
+                        resolve(raw.map((h) => ({ date: h.date, name: h.localName || h.name })));
+                      } catch (e) { reject(e); }
+                    });
+                  });
+                  req.on('error', reject);
+                  req.setTimeout(8000, () => { req.destroy(); reject(new Error('timeout')); });
+                });
+                // Persist to cache so next request is instant
+                await this.prisma.holidayCache.upsert({
+                  where: { country_year: { country: holidayCountry, year } },
+                  create: { country: holidayCountry, year, holidays: holidays as any },
+                  update: { holidays: holidays as any },
+                });
+                cache = { country: holidayCountry, year, holidays: holidays as any } as any;
+              } catch (err: any) {
+                this.logger.warn(`Failed to fetch holidays from date.nager.at for ${holidayCountry}/${year}: ${err.message}`);
+              }
+            }
+
+
+            return cache;
+          }),
         ).then((caches) => {
           const holidayEvents: any[] = [];
           for (const cache of caches) {
@@ -302,8 +357,35 @@ export class CalendarService {
       feedPromises.push(Promise.resolve([]));
     }
 
+
     const resolvedFeeds = await Promise.all(feedPromises);
-    const flattened = resolvedFeeds.reduce((acc, val) => acc.concat(val), []);
+    let flattened = resolvedFeeds.reduce((acc, val) => acc.concat(val), []);
+
+    if (hasTaskScope) {
+      const scopedTaskIds = new Set<string>();
+      flattened.forEach((event: any) => {
+        if (event.taskId) {
+          scopedTaskIds.add(event.taskId);
+          return;
+        }
+        if (typeof event.id === 'string' && event.id.startsWith('task-')) {
+          scopedTaskIds.add(event.id.slice(5));
+        }
+      });
+
+      flattened = flattened.filter((event: any) => {
+        if (event.source === CalendarEventSource.HOLIDAY) {
+          return true;
+        }
+        if (event.taskId) {
+          return scopedTaskIds.has(event.taskId);
+        }
+        if (typeof event.id === 'string' && event.id.startsWith('task-')) {
+          return scopedTaskIds.has(event.id.slice(5));
+        }
+        return true;
+      });
+    }
 
     // Sort by startDate ascending
     return flattened.sort(

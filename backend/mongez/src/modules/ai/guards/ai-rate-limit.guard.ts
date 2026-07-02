@@ -9,6 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { SubscriptionsService } from '../../subscriptions/subscriptions.service';
 import { CacheService } from '../../../infrastructure/cache/cache.service';
 import { TenantContextService } from '../../../common/tenant/tenant-context.service';
+import { PrismaService } from '../../../infrastructure/database/prisma.service';
 
 /**
  * Redis-backed rate limiter for AI endpoints supporting per-tier limits.
@@ -21,6 +22,7 @@ export class AiRateLimitGuard implements CanActivate {
     private readonly subscriptions: SubscriptionsService,
     private readonly cache: CacheService,
     private readonly tenant: TenantContextService,
+    private readonly prisma: PrismaService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -32,6 +34,22 @@ export class AiRateLimitGuard implements CanActivate {
     let spaceId = store?.spaceId;
     if (!spaceId) {
       spaceId = request.body?.spaceId ?? request.query?.spaceId ?? request.params?.spaceId;
+    }
+
+    if (!spaceId && request.params?.id && request.path && request.path.includes('/ai/actions/')) {
+      try {
+        const action = await this.prisma.aiProposedAction.findUnique({
+          where: { id: request.params.id },
+          select: { spaceId: true },
+        });
+        if (action) {
+          spaceId = action.spaceId;
+          // Set it on request so subsequent interceptors/guards can use it
+          request.spaceId = spaceId;
+        }
+      } catch (err) {
+        // Safe fallback
+      }
     }
 
     let tier = 'FREE';

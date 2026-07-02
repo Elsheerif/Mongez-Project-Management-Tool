@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import BarTooltip from "../../components/reports/BarTooltip";
 import ChartCard from "../../components/reports/ChartCard";
@@ -6,39 +5,17 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   Legend,
 } from "recharts";
-import Button from "../../components/ui/Button";
 import { useCompletion } from "../../hooks/api/useAnalytics";
 
-const BAR_VIEW_TABS = ["week", "month"];
-
-const TaskVolumeChart = ({ spaceId, period }) => {
+const TaskVolumeChart = ({ filters }) => {
   const { t } = useTranslation();
-  const [activeView, setActiveView] = useState("week"); // UI toggle
-
-  const { data, isLoading, error } = useCompletion(spaceId, period);
+  const { data, isLoading, error } = useCompletion(filters);
 
   // normalize safely
   const chartData = Array.isArray(data) ? data : [];
 
   return (
-    <ChartCard
-      title={t("reportsPage.taskVolumeTitle")}
-      headerRight={
-        <div className="flex gap-1" role="group">
-          {BAR_VIEW_TABS.map((tab) => (
-            <Button
-              key={tab}
-              variant="outline"
-              size="sm"
-              active={activeView === tab}
-              onClick={() => setActiveView(tab)}
-            >
-              {t(`reportsPage.${tab}`)}
-            </Button>
-          ))}
-        </div>
-      }
-    >
+    <ChartCard title={t("reportsPage.taskVolumeTitle")}>
       {isLoading ? (
         <div className="h-[260px] flex items-center justify-center text-slate-400 text-sm">
           {t("reportsPage.loadingChart")}
@@ -53,7 +30,7 @@ const TaskVolumeChart = ({ spaceId, period }) => {
             <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
 
             <XAxis
-              dataKey={activeView}
+              dataKey="label"
               tick={{ fontSize: 11, fill: "#94a3b8" }}
               axisLine={false}
               tickLine={false}

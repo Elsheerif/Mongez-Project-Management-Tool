@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ReportsToolbar from "./ReportsToolbar";
 import AIInsightsPanel from "./AIInsightsPanel";
@@ -8,82 +8,111 @@ import PriorityBreakdown from "./PriorityBreakdown";
 import CumulativeFlowChart from "./CumulativeFlowChart";
 import StatsSection from "./StatsSection";
 import useLocaleDirection from "../../hooks/useLocaleDirection";
+import { useSpaceDepartments } from "../../hooks/api/useSpaces";
+import { resolveScopeLabel } from "./reportsFilterUtils";
 
-// ─────────────────────────────────────────────
 const ReportsPage = ({ setPath }) => {
   const { t } = useTranslation();
   const { dir, isRtl } = useLocaleDirection();
-  const [selectedSpace, setSelectedSpace] = useState({});
-  const [activePeriod, setActivePeriod] = useState("month");
+  const [filters, setFilters] = useState({
+    spaceId: "",
+    spaceName: "",
+    departmentId: null,
+    boardId: null,
+    memberId: "",
+    period: "month",
+    customRange: { from: "", to: "" },
+  });
+
+  const { data: departmentsResponse = [] } = useSpaceDepartments(filters.spaceId);
+
+  const departments = useMemo(() => {
+    const rawList = Array.isArray(departmentsResponse)
+      ? departmentsResponse
+      : departmentsResponse?.departments || [];
+
+    return rawList.map((department) => ({
+      ...department,
+      boards: department.boards || [],
+    }));
+  }, [departmentsResponse]);
+
+  const handleFiltersChange = useCallback((updater) => {
+    setFilters((current) => (typeof updater === "function" ? updater(current) : { ...current, ...updater }));
+  }, []);
+
+  const scopeLabel = useMemo(
+    () =>
+      resolveScopeLabel(
+        filters.boardId
+          ? `board:${filters.boardId}`
+          : filters.departmentId
+            ? `dept:${filters.departmentId}`
+            : "space",
+        { id: filters.spaceId, name: filters.spaceName },
+        departments,
+        t,
+      ),
+    [filters.boardId, filters.departmentId, filters.spaceId, filters.spaceName, departments, t],
+  );
 
   useEffect(() => {
     setPath([
       {
-        name: selectedSpace?.name || t("common.workspace"),
+        name: scopeLabel || t("common.workspace"),
         color: "text-slate-400",
-        ref: ""
+        ref: "",
       },
       {
         name: t("reportsPage.breadcrumb"),
         color: "text-slate-800",
-        ref: ""
+        ref: "",
       },
-    ])
-  }, [selectedSpace?.name, setPath, t]);
+    ]);
+  }, [scopeLabel, setPath, t]);
 
   return (
-    <div className={`flex h-screen overflow-hidden bg-slate-50 dark:bg-slate-900 font-sans ${isRtl ? "text-right" : "text-left"}`} dir={dir}>
-      {/* Main column */}
-      <div className="flex-1 flex flex-col overflow-hidden">
-        {/* Scrollable body */}
+    <div
+      className={`flex h-screen overflow-hidden bg-slate-50 font-sans dark:bg-slate-900 ${isRtl ? "text-right" : "text-left"}`}
+      dir={dir}
+    >
+      <div className="flex flex-1 flex-col overflow-hidden">
         <main className="flex-1 overflow-y-auto" aria-label={t("reportsPage.aria")}>
-          <div className="px-6 py-6 max-w-[1400px] mx-auto">
-            {/* Page title */}
-            <div className="flex items-end justify-between gap-4 mb-6">
+          <div className="mx-auto max-w-[1400px] px-6 py-6">
+            <div className="mb-6 flex items-end justify-between gap-4">
               <div>
-                <h1 className="text-[22px] font-extrabold tracking-tight text-slate-900 dark:text-slate-50 mb-1.5">
+                <h1 className="mb-1.5 text-[22px] font-extrabold tracking-tight text-slate-900 dark:text-slate-50">
                   {t("reportsPage.title")}
                 </h1>
-                <p className="text-[14px] text-slate-500 dark:text-slate-400 max-w-xl">
+                <p className="max-w-xl text-[14px] text-slate-500 dark:text-slate-400">
                   {t("reportsPage.description", {
-                    workspace: selectedSpace?.name || t("common.workspace"),
+                    workspace: scopeLabel || t("common.workspace"),
                   })}
                 </p>
               </div>
             </div>
 
-            {/* Toolbar */}
-            <ReportsToolbar
-              selectedSpace={selectedSpace}
-              setSelectedSpace={setSelectedSpace}
-              activePeriod={activePeriod}
-              setActivePeriod={setActivePeriod}
-            />
+            <ReportsToolbar filters={filters} onFiltersChange={handleFiltersChange} />
 
-            {/* AI Insights */}
-            <AIInsightsPanel spaceId={selectedSpace.id} period={activePeriod} />
+            <AIInsightsPanel filters={filters} />
+            <StatsSection filters={filters} />
 
-            {/* KPI metrics */}
-            <StatsSection spaceId={selectedSpace.id} period={activePeriod} />
-
-            {/* Charts row 1: bar chart (2/3) + top performers (1/3) */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+            <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
               <div className="lg:col-span-2">
-                <TaskVolumeChart spaceId={selectedSpace.id} period={activePeriod} />
+                <TaskVolumeChart filters={filters} />
               </div>
-              <TopPerformersList spaceId={selectedSpace.id} period={activePeriod} />
+              <TopPerformersList filters={filters} />
             </div>
 
-            {/* Charts row 2: priority breakdown (1/2) + cumulative flow (1/2) */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pb-6">
-              <PriorityBreakdown spaceId={selectedSpace.id} period={activePeriod} />
-              <CumulativeFlowChart spaceId={selectedSpace.id} period={activePeriod} />
+            <div className="grid grid-cols-1 gap-6 pb-6 lg:grid-cols-2">
+              <PriorityBreakdown filters={filters} />
+              <CumulativeFlowChart filters={filters} />
             </div>
           </div>
         </main>
       </div>
     </div>
   );
-}
+};
 
-export default ReportsPage
+export default ReportsPage;

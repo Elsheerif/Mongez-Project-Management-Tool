@@ -18,16 +18,20 @@ export const fetchCalendarPreferences = async () => {
 };
 
 export const connectGoogleCalendar = async (spaceId) => {
-  const response = await apiClient.post("/calendar/google/connect", null, {
-    params: { spaceId },
-  });
+  const response = await apiClient.post(
+    "/calendar/google/connect",
+    {},
+    { params: { spaceId } },
+  );
   return response.data;
 };
 
 export const syncGoogleCalendar = async (spaceId) => {
-  const response = await apiClient.post("/calendar/google/sync", null, {
-    params: { spaceId },
-  });
+  const response = await apiClient.post(
+    "/calendar/google/sync",
+    {},
+    { params: { spaceId } },
+  );
   return response.data;
 };
 

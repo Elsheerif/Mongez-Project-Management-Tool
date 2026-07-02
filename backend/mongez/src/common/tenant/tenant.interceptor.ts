@@ -39,7 +39,23 @@ export class TenantInterceptor implements NestInterceptor {
 
     // Fallback lookup: if spaceId is not set by guards but exists in request, verify membership
     if (!spaceId && userId) {
-      spaceId = resolveSpaceId(req);
+      if (req.params?.id && req.path && req.path.includes('/ai/actions/')) {
+        try {
+          const action = await this.prisma.aiProposedAction.findUnique({
+            where: { id: req.params.id },
+            select: { spaceId: true },
+          });
+          if (action) {
+            spaceId = action.spaceId;
+          }
+        } catch (err) {
+          // Safe fallback
+        }
+      }
+
+      if (!spaceId) {
+        spaceId = resolveSpaceId(req);
+      }
 
       if (spaceId) {
         const membership = await this.prisma.membership.findUnique({

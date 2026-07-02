@@ -21,9 +21,9 @@ const normalizePriority = (data = []) => {
   }));
 };
 
-const PriorityBreakdown = ({ spaceId, period }) => {
+const PriorityBreakdown = ({ filters }) => {
   const { t } = useTranslation();
-  const { data, isLoading, error } = usePriorityBreakdown(spaceId, period);
+  const { data, isLoading, error } = usePriorityBreakdown(filters);
   const priorities = normalizePriority(Array.isArray(data) ? data : []);
 
   if (isLoading) {

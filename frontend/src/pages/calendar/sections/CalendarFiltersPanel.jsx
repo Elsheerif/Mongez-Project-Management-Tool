@@ -1,67 +1,181 @@
+import { useMemo } from "react";
+import FilterDropdown from "../../../components/reports/FilterDropdown";
+import { useSpaces, useSpaceDepartments } from "../../../hooks/api/useSpaces";
+import {
+  buildScopeValue,
+  flattenReportScopeOptions,
+  parseScopeValue,
+} from "../../reports/reportsFilterUtils";
+
 export default function CalendarFiltersPanel({
   draftFilters,
   invalidEventCount,
   isRTL,
   onApplyFilters,
   onClearFilters,
+  onScopeFiltersChange,
   onUpdateDraftFilters,
   onUseActiveWorkspace,
   preferences,
   t,
   children,
 }) {
+  const { data: spacesResponse, isLoading: spacesLoading, error: spacesError } = useSpaces();
+  const rawSpacesList = Array.isArray(spacesResponse)
+    ? spacesResponse
+    : spacesResponse?.spaces || [];
+
+  const normalizedSpaces = rawSpacesList.map((space) => ({
+    ...space,
+    id: space.id,
+    name: space.name,
+  }));
+
+  const selectedSpace =
+    normalizedSpaces.find((space) => space.id === draftFilters.spaceId) || normalizedSpaces[0] || null;
+
+  const { data: departmentsResponse = [], isLoading: departmentsLoading } = useSpaceDepartments(
+    selectedSpace?.id,
+  );
+
+  const departments = useMemo(() => {
+    const rawList = Array.isArray(departmentsResponse)
+      ? departmentsResponse
+      : departmentsResponse?.departments || [];
+
+    return rawList.map((department) => ({
+      ...department,
+      boards: department.boards || [],
+    }));
+  }, [departmentsResponse]);
+
+  const scopeMenu = useMemo(
+    () => flattenReportScopeOptions(selectedSpace, departments, t),
+    [selectedSpace, departments, t],
+  );
+
+  const scopeValue = buildScopeValue({
+    departmentId: draftFilters.departmentId || null,
+    boardId: draftFilters.boardId || null,
+  });
+
+  const spaceOptions = useMemo(
+    () =>
+      normalizedSpaces.map((space) => ({
+        value: space.id,
+        label: space.name,
+        kind: "space",
+      })),
+    [normalizedSpaces],
+  );
+
+  const handleSpaceChange = (spaceId) => {
+    const space = normalizedSpaces.find((item) => item.id === spaceId);
+    onScopeFiltersChange({
+      spaceId: space?.id || "",
+      departmentId: "",
+      boardId: "",
+    });
+  };
+
+  const handleScopeChange = (nextScopeValue) => {
+    const parsed = parseScopeValue(nextScopeValue);
+
+    if (parsed.boardId) {
+      const parentDepartment = departments.find((department) =>
+        (department.boards || []).some((board) => board.id === parsed.boardId),
+      );
+      onScopeFiltersChange({
+        departmentId: parentDepartment?.id || "",
+        boardId: parsed.boardId,
+      });
+      return;
+    }
+
+    onScopeFiltersChange({
+      departmentId: parsed.departmentId || "",
+      boardId: parsed.boardId || "",
+    });
+  };
+
   return (
-    <div className="rounded-[28px] border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)] dark:border-slate-700 dark:bg-slate-800">
-      <div className="mb-4 grid gap-4 lg:grid-cols-[1fr_1fr_180px_auto]">
-        <div>
-          <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">{t("calendar.filters.spaceId")}</label>
-          <input
-            value={draftFilters.spaceId}
-            onChange={(event) => onUpdateDraftFilters((current) => ({ ...current, spaceId: event.target.value }))}
-            placeholder={t("calendar.filters.workspaceScope")}
-            className={`w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-[13px] text-slate-700 outline-none transition focus:border-sky-300 focus:bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:placeholder:text-slate-500 dark:focus:bg-slate-800 ${isRTL ? "text-right" : "text-left"}`}
+    <div className="rounded-[28px] border border-slate-200 bg-white p-5 shadow-[0_18px_40px_rgba(15,23,42,0.05)]">
+      <div className="mb-4 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+        <div
+          className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start"
+          role="group"
+          aria-label={t("reportsPage.scopeAria")}
+        >
+          <FilterDropdown
+            id="calendar-space-select"
+            label={t("reportsPage.spaceFilterLabel")}
+            value={selectedSpace?.id || draftFilters.spaceId || ""}
+            onChange={handleSpaceChange}
+            options={spaceOptions}
+            disabled={spacesLoading || Boolean(spacesError)}
+            loading={spacesLoading}
+            placeholder={
+              spacesError ? t("reportsPage.failedSpaces") : t("reportsPage.loadingSpaces")
+            }
+          />
+
+          <FilterDropdown
+            id="calendar-scope-select"
+            label={t("reportsPage.hierarchyFilterLabel")}
+            value={scopeValue}
+            onChange={handleScopeChange}
+            groups={scopeMenu.groups}
+            disabled={!selectedSpace?.id || departmentsLoading}
+            loading={departmentsLoading}
+            placeholder={t("reportsPage.hierarchyFilterLabel")}
+            searchable
+            menuWidth={380}
+            searchPlaceholder={t("reportsPage.searchScope")}
+            emptyLabel={t("reportsPage.scopeEmpty")}
           />
         </div>
-        <div>
-          <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">{t("calendar.filters.boardId")}</label>
-          <input
-            value={draftFilters.boardId}
-            onChange={(event) => onUpdateDraftFilters((current) => ({ ...current, boardId: event.target.value }))}
-            placeholder={t("calendar.filters.optionalBoardScope")}
-            className={`w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-[13px] text-slate-700 outline-none transition focus:border-sky-300 focus:bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:placeholder:text-slate-500 dark:focus:bg-slate-800 ${isRTL ? "text-right" : "text-left"}`}
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">{t("calendar.filters.holidayCountry")}</label>
-          <input
-            value={draftFilters.holidayCountry}
-            onChange={(event) => onUpdateDraftFilters((current) => ({ ...current, holidayCountry: event.target.value.toUpperCase() }))}
-            placeholder={preferences?.holidayCountry || ""}
-            className={`w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-[13px] uppercase text-slate-700 outline-none transition focus:border-sky-300 focus:bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:placeholder:text-slate-500 dark:focus:bg-slate-800 ${isRTL ? "text-right" : "text-left"}`}
-          />
-        </div>
-        <div className={`flex items-end gap-2 ${isRTL ? "flex-row-reverse" : ""}`}>
-          <button
-            type="button"
-            onClick={onApplyFilters}
-            className="rounded-2xl bg-sky-500 px-4 py-2.5 text-[12px] font-semibold text-white transition hover:bg-sky-600"
-          >
-            {t("calendar.filters.apply")}
-          </button>
-          <button
-            type="button"
-            onClick={onUseActiveWorkspace}
-            className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[12px] font-semibold text-slate-600 transition hover:border-sky-300 hover:text-sky-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-sky-500/40 dark:hover:text-sky-300"
-          >
-            {t("calendar.filters.useActive")}
-          </button>
-          <button
-            type="button"
-            onClick={onClearFilters}
-            className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[12px] font-semibold text-slate-600 transition hover:border-sky-300 hover:text-sky-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-sky-500/40 dark:hover:text-sky-300"
-          >
-            {t("calendar.filters.reset")}
-          </button>
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+          <div className="min-w-[140px]">
+            <label className="mb-1 block text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
+              {t("calendar.filters.holidayCountry")}
+            </label>
+            <input
+              value={draftFilters.holidayCountry}
+              onChange={(event) =>
+                onUpdateDraftFilters((current) => ({
+                  ...current,
+                  holidayCountry: event.target.value.toUpperCase(),
+                }))
+              }
+              placeholder={preferences?.holidayCountry || ""}
+              className={`w-full rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-[13px] uppercase text-slate-700 outline-none transition focus:border-sky-300 focus:bg-white ${isRTL ? "text-right" : "text-left"}`}
+            />
+          </div>
+
+          <div className={`flex items-center gap-2 ${isRTL ? "flex-row-reverse" : ""}`}>
+            <button
+              type="button"
+              onClick={onApplyFilters}
+              className="rounded-2xl bg-sky-500 px-4 py-2.5 text-[12px] font-semibold text-white transition hover:bg-sky-600"
+            >
+              {t("calendar.filters.apply")}
+            </button>
+            <button
+              type="button"
+              onClick={onUseActiveWorkspace}
+              className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[12px] font-semibold text-slate-600 transition hover:border-sky-300 hover:text-sky-600"
+            >
+              {t("calendar.filters.useActive")}
+            </button>
+            <button
+              type="button"
+              onClick={onClearFilters}
+              className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[12px] font-semibold text-slate-600 transition hover:border-sky-300 hover:text-sky-600"
+            >
+              {t("calendar.filters.reset")}
+            </button>
+          </div>
         </div>
       </div>
 
