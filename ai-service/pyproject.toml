@@ -33,6 +33,9 @@ dependencies = [
 
     # Monitoring
     "prometheus-client>=0.21.0",
+
+    # Multipart form data support (required for file uploads)
+    "python-multipart>=0.0.12",
 ]
 
 [project.optional-dependencies]
