@@ -27,6 +27,7 @@ import {
   shouldContinueInitialOnboarding,
 } from "../../lib/onboardingStorage";
 import OnboardingSetupFlow from "./OnboardingSetupFlow";
+import { useSpaces } from "../../hooks/api/useSpaces";
 
 const TOTAL_STEPS = 4;
 
@@ -72,7 +73,22 @@ function FeatureChecklistItem({ item, checked, onToggle, isRTL }) {
 }
 
 export default function OnboardingPage() {
-  if (shouldContinueInitialOnboarding()) {
+  const spacesQuery = useSpaces();
+
+  if (spacesQuery.isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-bg-body">
+        <div className="text-center">
+          <div className="mx-auto mb-4 h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent"></div>
+          <p className="text-sm text-text-secondary">Loading workspace data...</p>
+        </div>
+      </div>
+    );
+  }
+
+  const hasNoSpaces = !spacesQuery.data || spacesQuery.data.length === 0;
+
+  if (shouldContinueInitialOnboarding() || hasNoSpaces) {
     return <OnboardingSetupFlow />;
   }
 
