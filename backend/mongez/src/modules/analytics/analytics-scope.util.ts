@@ -48,3 +48,38 @@ export function resolveAnalyticsScope(
     ...(userId ? { userId } : {}),
   };
 }
+
+export function buildDepartmentBoardWhere(scope: AnalyticsScope): Prisma.BoardWhereInput {
+  return {
+    department: {
+      spaceId: scope.spaceId,
+      ...(scope.departmentId ? { id: scope.departmentId } : {}),
+    },
+    ...(scope.boardId ? { id: scope.boardId } : {}),
+  };
+}
+
+export function buildWorkflowInstanceWhere(
+  scope: AnalyticsScope,
+  period?: { from: Date; to: Date },
+  taskIdsInScope?: string[],
+): Prisma.WorkflowInstanceWhereInput {
+  const where: Prisma.WorkflowInstanceWhereInput = {
+    spaceId: scope.spaceId,
+    ...(period ? { createdAt: { gte: period.from, lte: period.to } } : {}),
+  };
+
+  if (!scope.departmentId) {
+    return where;
+  }
+
+  if (!taskIdsInScope?.length) {
+    return { id: { in: [] } };
+  }
+
+  return {
+    ...where,
+    entityType: { in: ['task', 'TASK'] },
+    entityId: { in: taskIdsInScope },
+  };
+}

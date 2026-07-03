@@ -8,11 +8,14 @@ import { useBoard } from "../../hooks/api/useBoards";
 import { useTasks } from "../../hooks/api/useTasks";
 import { useAppContext } from "../AppContext";
 import useLocaleDirection from "../../hooks/useLocaleDirection";
+import ReadOnlyBanner from "../../components/workspace/ReadOnlyBanner";
+import { isTaskReadOnly } from "../../lib/workspaceAccess";
 import { formatTranslatedStatusLabel } from "./taskStatusUtils";
 
 export default function ListView() {
   const { boardId } = useParams();
-  const { activeBoard, activeSpace, setActiveBoard } = useAppContext();
+  const { activeBoard, activeSpace, setActiveBoard, flags } = useAppContext();
+  const readOnly = isTaskReadOnly(flags);
   const { setPath } = useOutletContext() || {};
   const { t, i18n } = useTranslation();
   const { dir, isRtl } = useLocaleDirection();
@@ -90,6 +93,7 @@ export default function ListView() {
     <div className={`flex h-full flex-col overflow-hidden bg-slate-50 dark:bg-slate-950 ${isRtl ? "text-right" : "text-left"}`} dir={dir}>
       <ViewTabs />
       <Toolbar />
+      {readOnly ? <ReadOnlyBanner className="mx-4 mt-3 shrink-0" /> : null}
 
       <div className="flex-1 overflow-y-auto px-5 py-4 global-scrollbar">
         <div className="mx-auto max-w-4xl">

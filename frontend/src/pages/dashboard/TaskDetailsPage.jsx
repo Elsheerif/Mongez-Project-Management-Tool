@@ -2,6 +2,9 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate, useOutletContext, useParams } from 'react-router';
 import { useTranslation } from "react-i18next";
 import { useAppContext } from '../AppContext';
+import { useSpacePermissionHelpers } from '../../hooks/useSpaceCapabilities';
+import { isTaskReadOnly } from '../../lib/workspaceAccess';
+import ReadOnlyBanner from '../../components/workspace/ReadOnlyBanner';
 import { useSocket } from '../../context/SocketContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import ErrorBoundary from "../../components/ErrorBoundary";
@@ -77,6 +80,10 @@ function TaskDetailsPage() {
   // Queries & Mutations
   const taskDetailsQuery = useTaskDetailsQuery(taskId);
   const task = taskDetailsQuery.data?.task;
+
+  const spaceId = task?.board?.department?.spaceId;
+  const { flags: taskSpaceFlags } = useSpacePermissionHelpers(spaceId);
+  const isReadOnly = isTaskReadOnly(taskSpaceFlags);
   
   const updateTaskMutation = useTaskUpdateMutation(taskId);
   const commentMutation = useTaskCommentMutation(taskId);
@@ -95,7 +102,6 @@ function TaskDetailsPage() {
   });
 
   // Space ID helper & Google Drive connection status
-  const spaceId = task?.board?.department?.spaceId;
   const statusesQuery = useIntegrationStatusesQuery(spaceId);
   const googleDriveConnected = statusesQuery.data?.googleDriveConnected;
 
@@ -941,6 +947,7 @@ function TaskDetailsPage() {
         </div>
 
         {/* Action Dropdown Menu */}
+        {!isReadOnly ? (
         <div className="flex items-center gap-3 relative">
           <button
             onClick={() => setActionsOpen(!actionsOpen)}
@@ -980,7 +987,14 @@ function TaskDetailsPage() {
             </>
           )}
         </div>
+        ) : null}
       </div>
+
+      {isReadOnly ? (
+        <div className="px-6 pt-3 shrink-0">
+          <ReadOnlyBanner />
+        </div>
+      ) : null}
 
       {/* Feedback Banner */}
       {feedback.message && (
@@ -1038,13 +1052,16 @@ function TaskDetailsPage() {
             ) : (
               <h1
                 onClick={() => {
+                  if (isReadOnly) return;
                   setEditedTitle(task.title);
                   setIsEditingTitle(true);
                 }}
-                className="text-xl md:text-2xl font-extrabold tracking-tight text-slate-800 dark:text-slate-100 cursor-pointer hover:text-indigo-600 transition-colors flex items-center gap-3 group leading-snug"
+                className={`text-xl md:text-2xl font-extrabold tracking-tight text-slate-800 dark:text-slate-100 flex items-center gap-3 group leading-snug ${isReadOnly ? "" : "cursor-pointer hover:text-indigo-600 transition-colors"}`}
               >
                 <span>{task.title}</span>
+                {!isReadOnly ? (
                 <i className="fa-solid fa-pen text-[10px] text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity mt-1"></i>
+                ) : null}
               </h1>
             )}
 
@@ -1178,7 +1195,7 @@ function TaskDetailsPage() {
           <div id="overview-section" className="task-details-section">
             <div className="task-details-section-header">
               <span className="task-details-section-title">{t("taskDetails.template.description")}</span>
-              {!isEditingDesc && (
+              {!isEditingDesc && !isReadOnly ? (
                 <button
                   onClick={() => {
                     setEditedDesc(task.description || '');
@@ -1189,7 +1206,7 @@ function TaskDetailsPage() {
                   <i className="fa-regular fa-pen-to-square"></i>
                   <span>Edit</span>
                 </button>
-              )}
+              ) : null}
             </div>
 
             {isEditingDesc ? (
@@ -1474,6 +1491,7 @@ function TaskDetailsPage() {
             </div>
 
             {/* Comment input */}
+            {!isReadOnly ? (
             <div className="relative rounded-2xl border border-slate-200 bg-slate-50/50 p-2.5 shadow-xs transition-all focus-within:bg-white focus-within:ring-1 focus-within:ring-sky-400 dark:border-slate-800 dark:bg-slate-950/20 dark:focus-within:bg-slate-900">
               <textarea
                 ref={commentInputRef}
@@ -1554,6 +1572,11 @@ function TaskDetailsPage() {
                 </div>
               )}
             </div>
+            ) : (
+              <p className="text-xs text-slate-500 dark:text-slate-400 italic px-1">
+                {t("permissions.readOnly.commentsDisabled")}
+              </p>
+            )}
 
             {/* GitHub-Style Timeline Feed Container with Date Headers */}
             <div className="space-y-8">

@@ -11,7 +11,9 @@ export default function WorkflowInstancesList() {
   const { locale, isRTL } = useLocaleDirection();
   const { setPath } = useOutletContext() || {};
   const navigate = useNavigate();
-  const { activeSpaceId } = useAppContext();
+  const { activeSpaceId, flags } = useAppContext();
+  const canManageWorkflows = Boolean(flags?.canManageWorkflows);
+  const isDepartmentScoped = Boolean(flags?.isHead && flags?.scopedDepartmentId);
 
   useEffect(() => {
     setPath?.([
@@ -72,7 +74,13 @@ export default function WorkflowInstancesList() {
                 <p className="text-[13px] text-slate-400 dark:text-slate-500">
                   {t("workflowPage.listDescription")}
                 </p>
+                {isDepartmentScoped ? (
+                  <p className="mt-1 text-[12px] text-sky-700 dark:text-sky-300">
+                    {t("workflowPage.departmentScopeHint")}
+                  </p>
+                ) : null}
               </div>
+              {canManageWorkflows ? (
               <button
                 type="button"
                 onClick={() => navigate("/workflows/builder")}
@@ -83,10 +91,18 @@ export default function WorkflowInstancesList() {
                   {t("workflowPage.buildWorkflow")}
                 </span>
               </button>
+              ) : null}
             </div>
 
             <section className="space-y-4">
-              <h2 className="text-sm font-bold text-slate-800 dark:text-slate-200">{t("workflowPage.rulesTitle")}</h2>
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-sm font-bold text-slate-800 dark:text-slate-200">{t("workflowPage.rulesTitle")}</h2>
+                {!canManageWorkflows ? (
+                  <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                    {t("workflowPage.rulesReadOnly")}
+                  </span>
+                ) : null}
+              </div>
               {definitionsList.length === 0 ? (
                 <div className="rounded-[24px] border border-dashed border-slate-200 bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-950">
                   <p className="text-xs text-slate-400">{t("workflowPage.rulesEmpty")}</p>

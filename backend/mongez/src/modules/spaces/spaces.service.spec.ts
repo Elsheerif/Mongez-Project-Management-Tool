@@ -84,6 +84,9 @@ describe('SpacesService', () => {
     const workspaceExportQueue = { add: jest.fn() } as any;
     const emailsQueue = { add: jest.fn() } as any;
     const traceContext = { correlationId: 'test-id' } as any;
+    const spaceAccess = {
+      resolveAnalyticsDepartmentScope: jest.fn().mockResolvedValue(undefined),
+    } as any;
 
     service = new SpacesService(
       spaceRepo,
@@ -95,6 +98,7 @@ describe('SpacesService', () => {
       workspaceExportQueue,
       emailsQueue,
       traceContext,
+      spaceAccess,
     );
   });
 
@@ -202,14 +206,31 @@ describe('SpacesService', () => {
   // ─── inviteMember ────────────────────────────────────────────
 
   describe('inviteMember()', () => {
+    const ownerRequesterId = 'owner-1';
+
+    beforeEach(() => {
+      (prisma.membership.findFirst as jest.Mock).mockResolvedValue({
+        departmentId: null,
+        role: { name: 'OWNER' },
+      });
+    });
+
     it('should throw ConflictException if user is already a member', async () => {
       (prisma.user.findFirst as jest.Mock).mockResolvedValue({ id: 'user-existing' });
 
       await expect(
-        service.inviteMember('space-1', { email: 'existing@example.com', role: 'MEMBER' }),
+        service.inviteMember(
+          'space-1',
+          { email: 'existing@example.com', role: 'MEMBER' },
+          ownerRequesterId,
+        ),
       ).rejects.toThrow(ConflictException);
       await expect(
-        service.inviteMember('space-1', { email: 'existing@example.com', role: 'MEMBER' }),
+        service.inviteMember(
+          'space-1',
+          { email: 'existing@example.com', role: 'MEMBER' },
+          ownerRequesterId,
+        ),
       ).rejects.toThrow('already a member');
     });
 
@@ -218,7 +239,11 @@ describe('SpacesService', () => {
       (prisma.invitation.findFirst as jest.Mock).mockResolvedValue({ id: 'pending-inv' });
 
       await expect(
-        service.inviteMember('space-1', { email: 'new@example.com', role: 'MEMBER' }),
+        service.inviteMember(
+          'space-1',
+          { email: 'new@example.com', role: 'MEMBER' },
+          ownerRequesterId,
+        ),
       ).rejects.toThrow('A pending invitation already exists');
     });
 
@@ -227,10 +252,28 @@ describe('SpacesService', () => {
       (prisma.invitation.findFirst as jest.Mock).mockResolvedValue(null);
       invitationRepo.create.mockResolvedValue(mockInvitation);
 
-      const result = await service.inviteMember('space-1', { email: 'new@example.com', role: 'MEMBER' });
+      const result = await service.inviteMember(
+        'space-1',
+        { email: 'new@example.com', role: 'MEMBER' },
+        ownerRequesterId,
+      );
 
-      expect(invitationRepo.create).toHaveBeenCalledWith('space-1', 'new@example.com', 'MEMBER');
+      expect(invitationRepo.create).toHaveBeenCalledWith('space-1', 'new@example.com', 'MEMBER', undefined);
       expect(result).toEqual(mockInvitation);
+    });
+
+    it('should allow inviting users as VIEWER', async () => {
+      (prisma.user.findFirst as jest.Mock).mockResolvedValue(null);
+      (prisma.invitation.findFirst as jest.Mock).mockResolvedValue(null);
+      invitationRepo.create.mockResolvedValue({ ...mockInvitation, role: 'VIEWER' });
+
+      await service.inviteMember(
+        'space-1',
+        { email: 'viewer@example.com', role: 'VIEWER' },
+        ownerRequesterId,
+      );
+
+      expect(invitationRepo.create).toHaveBeenCalledWith('space-1', 'viewer@example.com', 'VIEWER', undefined);
     });
   });
 
@@ -345,15 +388,30 @@ describe('SpacesService', () => {
     });
 
     it('should change role for other user', async () => {
-      (prisma.membership.findFirst as jest.Mock).mockResolvedValue({
-        id: 'm-2',
-        role: { name: 'MEMBER' },
+      (prisma.membership.findFirst as jest.Mock).mockImplementation(({ where }) => {
+        if (where.userId === 'user-2') {
+          return Promise.resolve({
+            id: 'm-2',
+            departmentId: null,
+            role: { name: 'MEMBER' },
+          });
+        }
+
+        if (where.userId === 'user-1') {
+          return Promise.resolve({
+            id: 'm-1',
+            departmentId: null,
+            role: { name: 'OWNER' },
+          });
+        }
+
+        return Promise.resolve(null);
       });
       memberRepo.changeRole.mockResolvedValue({ userId: 'user-2', role: 'ADMIN' } as any);
 
       const result = await service.changeRole('space-1', 'user-2', { role: 'ADMIN' }, 'user-1');
 
-      expect(memberRepo.changeRole).toHaveBeenCalledWith('user-2', 'space-1', 'ADMIN');
+      expect(memberRepo.changeRole).toHaveBeenCalledWith('user-2', 'space-1', 'ADMIN', undefined);
       expect(result.role).toBe('ADMIN');
     });
   });

@@ -200,14 +200,27 @@ export class SpaceRepository {
     });
   }
 
-  async getStats(spaceId: string) {
+  async getStats(spaceId: string, departmentId?: string) {
+    const departmentWhere = {
+      spaceId,
+      ...(departmentId ? { id: departmentId } : {}),
+    };
+
     const [taskStats, memberCount] = await Promise.all([
       this.prisma.task.groupBy({
         by: ['status'],
-        where: { board: { department: { spaceId } }, isArchived: false },
+        where: {
+          board: { department: departmentWhere },
+          isArchived: false,
+        },
         _count: { _all: true },
       }),
-      this.prisma.membership.count({ where: { spaceId } }),
+      this.prisma.membership.count({
+        where: {
+          spaceId,
+          ...(departmentId ? { departmentId } : {}),
+        },
+      }),
     ]);
     return { tasksByStatus: taskStats, memberCount };
   }
@@ -280,11 +293,12 @@ export class MembershipRepository {
       include: {
         user: { select: { id: true, name: true, email: true, avatarUrl: true, status: true } },
         role: { select: { name: true } },
+        department: { select: { id: true, name: true } },
       },
     });
   }
 
-  async changeRole(userId: string, spaceId: string, roleName: string) {
+  async changeRole(userId: string, spaceId: string, roleName: string, departmentId?: string | null) {
     const role = await this.prisma.role.upsert({
       where: { name: roleName },
       update: {},
@@ -292,7 +306,10 @@ export class MembershipRepository {
     });
     return this.prisma.membership.update({
       where: { userId_spaceId: { userId, spaceId } },
-      data: { roleId: role.id },
+      data: {
+        roleId: role.id,
+        ...(departmentId !== undefined ? { departmentId } : {}),
+      },
     });
   }
 
@@ -342,9 +359,17 @@ export class InvitationRepository {
     return this.prisma.invitation.findUnique({ where: { token }, include: { space: true } });
   }
 
-  async create(spaceId: string, email: string, role: string) {
+  async create(spaceId: string, email: string, role: string, departmentId?: string) {
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-    return this.prisma.invitation.create({ data: { spaceId, email, role, expiresAt } });
+    return this.prisma.invitation.create({
+      data: {
+        spaceId,
+        email: email.trim().toLowerCase(),
+        role,
+        departmentId,
+        expiresAt,
+      },
+    });
   }
 
   async accept(token: string) {

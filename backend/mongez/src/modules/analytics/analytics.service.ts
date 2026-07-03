@@ -3,7 +3,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { QUEUE_NAMES, JOB_NAMES } from '../../infrastructure/queue/queue.constants';
-import { AnalyticsScope, buildTaskWhere, resolveAnalyticsScope } from './analytics-scope.util';
+import { AnalyticsScope, buildTaskWhere, buildWorkflowInstanceWhere, resolveAnalyticsScope } from './analytics-scope.util';
 
 export interface HealthScore {
   score: number;
@@ -92,30 +92,22 @@ export class AnalyticsService {
       scope.userId
         ? 1
         : this.prisma.membership.count({ where: membershipWhere }),
-      this.prisma.workflowInstance.count({
-        where: { spaceId, status: { in: ['PENDING', 'IN_PROGRESS'] } },
-      }),
+      this.countPendingApprovals(scope),
       this.getAiUsageSummary(spaceId, this.weekPeriod()),
+      this.prisma.task.count({ where: buildTaskWhere(scope) }),
       this.prisma.task.count({
-        where: { board: { department: { spaceId } }, isArchived: false },
-      }),
-      this.prisma.task.count({
-        where: {
-          board: { department: { spaceId } },
-          isArchived: false,
+        where: buildTaskWhere(scope, {
           status: { notIn: ['DONE', 'CANCELLED'] },
-        },
+        }),
       }),
       this.prisma.task.count({
-        where: { board: { department: { spaceId } }, isArchived: false, status: 'DONE' },
+        where: buildTaskWhere(scope, { status: 'DONE' }),
       }),
       this.prisma.task.count({
-        where: {
-          board: { department: { spaceId } },
-          isArchived: false,
+        where: buildTaskWhere(scope, {
           status: { notIn: ['DONE', 'CANCELLED'] },
           dueDate: { lt: new Date() },
-        },
+        }),
       }),
       this.getBudgetRemaining(spaceId),
     ]);
@@ -221,10 +213,13 @@ export class AnalyticsService {
    * (delivery rate, SLA compliance, avg approval time, pending approvals) on top
    * of the general overview payload.
    */
-  async getExecutiveMetrics(spaceId: string) {
+  async getExecutiveMetrics(
+    spaceId: string,
+    scopeFilters: Partial<AnalyticsScope> = {},
+  ) {
     const [overview, approvals] = await Promise.all([
-      this.getOverview(spaceId),
-      this.getApprovalMetrics(spaceId, this.monthPeriod()),
+      this.getOverview(spaceId, scopeFilters),
+      this.getApprovalMetrics(spaceId, this.monthPeriod(), scopeFilters),
     ]);
 
     return {
@@ -243,10 +238,30 @@ export class AnalyticsService {
    * Workflow analytics metrics. Returns a KPI object (not a bare array) so the
    * dashboard can read `bottlenecks` and per-status counts directly.
    */
-  async getWorkflowAnalytics(spaceId: string, period: AnalyticsPeriod) {
+  async getWorkflowAnalytics(
+    spaceId: string,
+    period: AnalyticsPeriod,
+    scopeFilters: Partial<AnalyticsScope> = {},
+  ) {
+    const scope = resolveAnalyticsScope(
+      spaceId,
+      scopeFilters.departmentId,
+      scopeFilters.boardId,
+      scopeFilters.userId,
+    );
+    const taskIds = scope.departmentId
+      ? (
+          await this.prisma.task.findMany({
+            where: buildTaskWhere(scope),
+            select: { id: true },
+            take: 5000,
+          })
+        ).map((task) => task.id)
+      : undefined;
+
     const byStatus = await this.prisma.workflowInstance.groupBy({
       by: ['status'],
-      where: { spaceId, createdAt: { gte: period.from, lte: period.to } },
+      where: buildWorkflowInstanceWhere(scope, period, taskIds),
       _count: { _all: true },
     });
 
@@ -370,12 +385,79 @@ export class AnalyticsService {
    * (resolved within the SLA window) plus the raw matview buckets, so the
    * dashboard can render SLA widgets without extra client-side aggregation.
    */
-  async getApprovalMetrics(spaceId: string, period: AnalyticsPeriod, slaThresholdHours = 72) {
+  async getApprovalMetrics(
+    spaceId: string,
+    period: AnalyticsPeriod,
+    scopeFilters: Partial<AnalyticsScope> | number = {},
+    slaThresholdHours = 72,
+  ) {
+    const resolvedScope =
+      typeof scopeFilters === 'number'
+        ? resolveAnalyticsScope(spaceId)
+        : resolveAnalyticsScope(
+            spaceId,
+            scopeFilters.departmentId,
+            scopeFilters.boardId,
+            scopeFilters.userId,
+          );
+    const resolvedSla =
+      typeof scopeFilters === 'number' ? scopeFilters : slaThresholdHours;
+
+    if (resolvedScope.departmentId) {
+      const taskIds = (
+        await this.prisma.task.findMany({
+          where: buildTaskWhere(resolvedScope),
+          select: { id: true },
+          take: 5000,
+        })
+      ).map((task) => task.id);
+
+      const instances = taskIds.length
+        ? await this.prisma.workflowInstance.findMany({
+            where: {
+              ...buildWorkflowInstanceWhere(resolvedScope, period, taskIds),
+              resolvedAt: { not: null },
+            },
+            select: { createdAt: true, resolvedAt: true },
+          })
+        : [];
+
+      const totalResolved = instances.length;
+      const onTime = instances.filter((instance) => {
+        if (!instance.resolvedAt) return false;
+        const hours =
+          (instance.resolvedAt.getTime() - instance.createdAt.getTime()) / 3600000;
+        return hours <= resolvedSla;
+      }).length;
+      const avgHours =
+        totalResolved === 0
+          ? 0
+          : instances.reduce((sum, instance) => {
+              if (!instance.resolvedAt) return sum;
+              return (
+                sum +
+                (instance.resolvedAt.getTime() - instance.createdAt.getTime()) / 3600000
+              );
+            }, 0) / totalResolved;
+      const complianceRate =
+        totalResolved === 0 ? 100 : Math.round((onTime / totalResolved) * 100);
+
+      return {
+        complianceRate,
+        slaCompliance: complianceRate,
+        avgResolutionHours: Number(avgHours.toFixed(2)),
+        totalResolved,
+        onTime,
+        breached: Math.max(0, totalResolved - onTime),
+        buckets: [],
+      };
+    }
+
     const stats = await this.prisma.$queryRaw<any[]>`
       SELECT
         COUNT(*)::int AS total_resolved,
         COUNT(*) FILTER (
-          WHERE EXTRACT(EPOCH FROM ("resolvedAt" - "createdAt")) / 3600 <= ${slaThresholdHours}
+          WHERE EXTRACT(EPOCH FROM ("resolvedAt" - "createdAt")) / 3600 <= ${resolvedSla}
         )::int AS on_time,
         COALESCE(AVG(EXTRACT(EPOCH FROM ("resolvedAt" - "createdAt")) / 3600), 0)::float AS avg_hours
       FROM workflow_instances
@@ -839,6 +921,25 @@ export class AnalyticsService {
     const memberSpend = (((usageByMetric.get('MEMBERS') as number) ?? 0) * 2);
 
     return Math.max(0, Number((paidBudget - aiTokenSpend - storageSpend - memberSpend).toFixed(2)));
+  }
+
+  private async countPendingApprovals(scope: AnalyticsScope): Promise<number> {
+    const taskIds = scope.departmentId
+      ? (
+          await this.prisma.task.findMany({
+            where: buildTaskWhere(scope),
+            select: { id: true },
+            take: 5000,
+          })
+        ).map((task) => task.id)
+      : undefined;
+
+    return this.prisma.workflowInstance.count({
+      where: {
+        ...buildWorkflowInstanceWhere(scope, undefined, taskIds),
+        status: { in: ['PENDING', 'IN_PROGRESS'] },
+      },
+    });
   }
 
   private weekPeriod(): AnalyticsPeriod {

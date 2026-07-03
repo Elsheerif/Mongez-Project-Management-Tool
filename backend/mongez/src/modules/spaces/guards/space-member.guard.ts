@@ -49,11 +49,17 @@ export class SpaceMemberGuard implements CanActivate {
     }
 
     const cacheKey = `membership:${userId}:${spaceId}`;
-    const membership = await this.cache.getOrSet<{ role: { name: string } } | null>(
+    const membership = await this.cache.getOrSet<{
+      role: { name: string };
+      departmentId: string | null;
+    } | null>(
       cacheKey,
       () => this.prisma.membership.findFirst({
         where: { userId, spaceId },
-        select: { role: { select: { name: true } } },
+        select: {
+          departmentId: true,
+          role: { select: { name: true } },
+        },
       }),
       300, // 5 minutes TTL
     );
@@ -64,6 +70,7 @@ export class SpaceMemberGuard implements CanActivate {
 
     req.spaceId = spaceId;
     req.membershipRole = membership.role.name;
+    req.membershipDepartmentId = membership.departmentId;
 
     const requiredRoles = this.reflector.get<string[]>(SPACE_ROLES_KEY, context.getHandler());
     if (requiredRoles?.length && !requiredRoles.includes(membership.role.name)) {

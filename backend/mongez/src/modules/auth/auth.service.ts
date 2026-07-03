@@ -52,8 +52,10 @@ export class AuthService {
    * Register a new user
    */
   async register(dto: RegisterDto): Promise<AuthResult> {
+    const email = dto.email.trim().toLowerCase();
+
     // Check if email already exists
-    const exists = await this.userRepo.existsByEmail(dto.email);
+    const exists = await this.userRepo.existsByEmail(email);
     if (exists) {
       throw new ConflictException('User with this email already exists');
     }
@@ -70,7 +72,7 @@ export class AuthService {
 
     // Build user entity
     const name = (dto as any).name || '';
-    const user = User.create(dto.email, hashedPassword, name);
+    const user = User.create(email, hashedPassword, name);
 
     // Atomically create user + subscription in one transaction.
     // If the subscription insert fails the user row is rolled back,
@@ -144,8 +146,9 @@ export class AuthService {
    * Login with email and password
    */
   async login(dto: LoginDto, ip?: string, userAgent?: string): Promise<AuthResult> {
+    const email = dto.email.trim().toLowerCase();
     // Find user with password
-    const user = await this.userRepo.findByEmailWithPassword(dto.email);
+    const user = await this.userRepo.findByEmailWithPassword(email);
 
     if (!user) {
       throw new UnauthorizedException('Invalid credentials');
@@ -465,6 +468,7 @@ export class AuthService {
    */
   async completeOnboarding(userId: string, dto: CompleteOnboardingDto): Promise<void> {
     const { organization, template, invites } = dto;
+    const queuedInvitations: Array<{ email: string; token: string; spaceId: string }> = [];
 
     await this.prisma.$transaction(
       async (tx: Prisma.TransactionClient) => {
@@ -511,13 +515,31 @@ export class AuthService {
         // Create initial board based on template
         await this.createTemplateBoard(department.id, template || 'blank', tx);
 
-        // Send invitations
+        // Create invitations inside the transaction, then email them after commit.
         if (invites && invites.length > 0) {
-          await this.sendInvites(space.id, invites, tx);
+          const createdInvitations = await this.sendInvites(space.id, invites, tx);
+          queuedInvitations.push(
+            ...createdInvitations.map((invitation) => ({
+              email: invitation.email,
+              token: invitation.token,
+              spaceId: space.id,
+            })),
+          );
         }
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
+
+    for (const invitation of queuedInvitations) {
+      await this.emailsQueue.add(JOB_NAMES.SEND_EMAIL, {
+        type: 'invitation',
+        payload: {
+          to: invitation.email,
+          token: invitation.token,
+          spaceId: invitation.spaceId,
+        },
+      });
+    }
 
     // Log the onboarding completion (outside transaction)
     await this.userLogRepo.create({
@@ -642,20 +664,36 @@ export class AuthService {
     spaceId: string,
     invites: any[],
     tx?: Prisma.TransactionClient,
-  ): Promise<void> {
+  ): Promise<Array<{ email: string; token: string }>> {
     const prisma = tx || this.prisma;
+    const createdInvitations: Array<{ email: string; token: string }> = [];
+    const seenEmails = new Set<string>();
     const validInvites = invites.filter((invite) => invite.email && invite.email.trim());
 
     for (const invite of validInvites) {
-      await prisma.invitation.create({
+      const email = invite.email.trim().toLowerCase();
+      if (seenEmails.has(email)) {
+        continue;
+      }
+      seenEmails.add(email);
+
+      const role = String(invite.role || 'MEMBER').toUpperCase();
+      const invitation = await prisma.invitation.create({
         data: {
-          email: invite.email.trim().toLowerCase(),
+          email,
           spaceId,
-          role: invite.role || 'MEMBER',
+          role,
           expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
         },
       });
+
+      createdInvitations.push({
+        email: invitation.email,
+        token: invitation.token,
+      });
     }
+
+    return createdInvitations;
   }
 
   private async handleFailedLogin(userId: string, ip?: string, userAgent?: string): Promise<void> {

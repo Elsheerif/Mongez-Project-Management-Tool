@@ -224,6 +224,7 @@ model Department {
   boards      Board[]
   space       Space        @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   memberships Membership[]
+  invitations Invitation[]
 
   @@index([spaceId])
   @@map("departments")
@@ -273,15 +274,17 @@ model SpaceCounter {
 }
 
 model Invitation {
-  id        String   @id @default(cuid())
-  email     String
-  spaceId   String
-  role      String   @default("MEMBER")
-  token     String   @unique @default(cuid())
-  expiresAt DateTime
-  accepted  Boolean  @default(false)
-  createdAt DateTime @default(now())
-  space     Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  id           String      @id @default(cuid())
+  email        String
+  spaceId      String
+  role         String      @default("MEMBER")
+  departmentId String?
+  token        String      @unique @default(cuid())
+  expiresAt    DateTime
+  accepted     Boolean     @default(false)
+  createdAt    DateTime    @default(now())
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  space        Space       @relation(fields: [spaceId], references: [id], onDelete: Cascade)
 
   @@index([email, spaceId])
   @@index([token])

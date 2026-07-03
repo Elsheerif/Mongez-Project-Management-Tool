@@ -5,7 +5,8 @@ import AuditHeader from "../../components/audit-log/AuditHeader"
 import AuditFilters from "../../components/audit-log/AuditFilters"
 import AuditTable from "../../components/audit-log/AuditTable"
 import AuditEmptyState from "../../components/audit-log/AuditEmptyState"
-import { getAuditLogs } from "../../services/api/auditService"
+import { getMyAuditLogs, getWorkspaceAuditLogs } from "../../services/api/auditService"
+import { useAppContext } from "../AppContext"
 import useLocaleDirection from "../../hooks/useLocaleDirection"
 
 const INITIAL_FILTERS = {
@@ -69,9 +70,10 @@ const getErrorMessage = (error, fallbackMessage) => {
     )
 }
 
-const AuditLogPage = () => {
+const AuditLogPage = ({ workspaceScope = false }) => {
     const { t } = useTranslation()
     const { dir, isRtl } = useLocaleDirection()
+    const { activeSpace, activeSpaceId } = useAppContext()
     const [filters, setFilters] = useState(INITIAL_FILTERS)
     const [logs, setLogs] = useState([])
     const [pagination, setPagination] = useState(INITIAL_PAGINATION)
@@ -84,20 +86,34 @@ const AuditLogPage = () => {
         let isMounted = true
 
         const loadAuditLogs = async () => {
+            if (workspaceScope && !activeSpaceId) {
+                setLoading(false)
+                setLogs([])
+                setError(t("auditLogPage.selectWorkspace"))
+                return
+            }
+
             setLoading(true)
             setError("")
             setLogs([])
 
             try {
-                const response = await getAuditLogs({
+                const queryParams = {
                     page: pagination.page || 1,
                     limit: pagination.pageSize || INITIAL_PAGINATION.pageSize,
                     pageSize: pagination.pageSize || INITIAL_PAGINATION.pageSize,
                     action: filters.action !== "all" ? filters.action : undefined,
-                    user: filters.user !== "all" ? filters.user : undefined,
                     dateRange: filters.dateRange !== "all" ? filters.dateRange : undefined,
                     search: filters.search.trim() || undefined,
-                })
+                }
+
+                if (!workspaceScope) {
+                    queryParams.user = filters.user !== "all" ? filters.user : undefined
+                }
+
+                const response = workspaceScope
+                    ? await getWorkspaceAuditLogs(activeSpaceId, queryParams)
+                    : await getMyAuditLogs(queryParams)
 
                 if (!isMounted) {
                     return
@@ -130,7 +146,7 @@ const AuditLogPage = () => {
         return () => {
             isMounted = false
         }
-    }, [filters, pagination.page, pagination.pageSize, t])
+    }, [filters, pagination.page, pagination.pageSize, t, workspaceScope, activeSpaceId])
 
     const handleFilterChange = (field, value) => {
         setPagination((current) => ({
@@ -173,7 +189,7 @@ const AuditLogPage = () => {
 return (
     <main className={`audit-content ${isRtl ? "text-right" : "text-left"}`} dir={dir}>
         <div className="audit-max">
-            <AuditHeader />
+            <AuditHeader workspaceName={workspaceScope ? activeSpace?.name : undefined} />
             <AuditFilters
                 filters={filters}
                 onFilterChange={handleFilterChange}

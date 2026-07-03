@@ -9,7 +9,7 @@ import { horizontalListSortingStrategy, SortableContext, sortableKeyboardCoordin
 import { useSocket } from '../../context/SocketContext';
 import useLocaleDirection from '../../hooks/useLocaleDirection';
 
-const Board = ({id, columns }) => {
+const Board = ({id, columns, readOnly = false }) => {
   const { t } = useTranslation();
   const { dir } = useLocaleDirection();
   const [showCreateColumnModal, setShowCreateColumnModal] = React.useState(false);
@@ -55,6 +55,7 @@ const Board = ({id, columns }) => {
   };
 
   const handleDragEnd = (event) => {
+    if (readOnly) return;
     const { active, over } = event;
     if (!over) return;
 
@@ -118,7 +119,7 @@ const Board = ({id, columns }) => {
       aria-label={t("kanbanPage.boardAria")}
       dir={dir}
     >
-      <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={handleDragEnd}>
+      <DndContext sensors={readOnly ? [] : sensors} collisionDetection={closestCorners} onDragEnd={handleDragEnd}>
         <div className="column flex gap-4 items-start">
           <SortableContext items={columns} strategy={horizontalListSortingStrategy}>
             {columns.map((col) => (
@@ -128,6 +129,7 @@ const Board = ({id, columns }) => {
                 tasks={(tasks || []).filter((t) => t.columnId === col.id)}
                 isLoading={isLoading}
                 isError={isError}
+                readOnly={readOnly}
               />
           ))}
           </SortableContext>
@@ -136,7 +138,7 @@ const Board = ({id, columns }) => {
       
       </DndContext>
 
-      {/* Add group button */}
+      {!readOnly ? (
       <button
         className="w-[180px] min-w-[180px] h-fit flex items-center justify-center gap-2 p-4 rounded-xl text-[13px] font-medium text-slate-400 border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-sky-400 hover:text-sky-500 hover:bg-sky-50/30 dark:hover:bg-sky-900/10 transition-all duration-150 shrink-0"
         aria-label={t("kanbanPage.addGroup")}
@@ -144,6 +146,7 @@ const Board = ({id, columns }) => {
       >
         <i className="fa-solid fa-plus" /> {t("kanbanPage.addGroup")}
       </button>
+      ) : null}
 
       {showCreateColumnModal && (
         <CreateColumnModal

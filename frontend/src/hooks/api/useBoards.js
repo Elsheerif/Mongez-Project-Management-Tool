@@ -107,3 +107,15 @@ export function useCreateColumn(boardId) {
 
   }); 
 }
+
+export function useArchiveBoard() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (boardId) => boardsService.archiveBoard(boardId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['boards'] });
+      queryClient.invalidateQueries({ queryKey: ['spaces'] });
+    },
+  });
+}

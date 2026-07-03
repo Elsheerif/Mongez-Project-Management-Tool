@@ -8,6 +8,8 @@ import { useParams } from 'react-router';
 import { useBoard } from '../../hooks/api/useBoards';
 import useLocaleDirection from '../../hooks/useLocaleDirection';
 import { useAppContext } from '../../pages/AppContext';
+import ReadOnlyBanner from '../../components/workspace/ReadOnlyBanner';
+import { isTaskReadOnly } from '../../lib/workspaceAccess';
 
 
 const KanbanBoard = ({setPath}) => {
@@ -15,7 +17,8 @@ const KanbanBoard = ({setPath}) => {
   const { dir, isRtl } = useLocaleDirection();
   const [activeTab, setActiveTab] = useState("board");
   const {boardId} = useParams();
-  const { activeSpace, setActiveBoard } = useAppContext();
+  const { activeSpace, setActiveBoard, flags } = useAppContext();
+  const readOnly = isTaskReadOnly(flags);
 
   // Keep AppContext in sync with the board shown in the URL
   useEffect(() => {
@@ -103,7 +106,8 @@ const KanbanBoard = ({setPath}) => {
     <div className={`flex flex-col overflow-hidden ${isRtl ? "text-right" : "text-left"}`} dir={dir}>
       <ViewTabs activeTab={activeTab} onTabChange={setActiveTab} />
       <Toolbar />
-      <Board id={boardId} columns={columns} />
+      {readOnly ? <ReadOnlyBanner className="mx-5 mt-3 shrink-0" /> : null}
+      <Board id={boardId} columns={columns} readOnly={readOnly} />
     </div>
     
   );

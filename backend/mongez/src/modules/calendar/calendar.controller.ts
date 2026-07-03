@@ -21,6 +21,7 @@ import { GoogleCalendarService } from './services/google-calendar.service';
 import { CreateEventDto } from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import { SpaceAccessService } from '../../common/services/space-access.service';
 
 const GOOGLE_CALENDAR_SUCCESS_HTML = `<!DOCTYPE html>
 <html lang="en">
@@ -67,6 +68,7 @@ export class CalendarController {
   constructor(
     private readonly calendarService: CalendarService,
     private readonly googleCalendarService: GoogleCalendarService,
+    private readonly spaceAccess: SpaceAccessService,
   ) {}
 
   @Get('events')
@@ -84,10 +86,16 @@ export class CalendarController {
     @Query('boardId') boardId?: string,
   ) {
     const parsedSources = typeof sources === 'string' ? [sources] : sources;
+    const scopedDepartmentId = await this.spaceAccess.resolveAnalyticsDepartmentScope(
+      req.user.userId,
+      spaceId,
+      departmentId,
+    );
+
     return this.calendarService.getUnifiedFeed(spaceId, startDate, endDate, req.user.userId, {
       sources: parsedSources,
       holidayCountry,
-      departmentId,
+      departmentId: scopedDepartmentId,
       boardId,
     });
   }

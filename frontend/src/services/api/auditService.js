@@ -62,7 +62,7 @@ const normalizeAuditLogsResponse = (data) => {
     }
 }
 
-export const getAuditLogs = async (params = {}, config = {}) => {
+export const getMyAuditLogs = async (params = {}, config = {}) => {
     const { data } = await apiClient.get("/audit-logs/me", {
         params,
         ...config,
@@ -71,8 +71,36 @@ export const getAuditLogs = async (params = {}, config = {}) => {
     return normalizeAuditLogsResponse(data)
 };
 
+export const getWorkspaceAuditLogs = async (spaceId, params = {}, config = {}) => {
+    const { data } = await apiClient.get(`/spaces/${spaceId}/audit-logs`, {
+        params,
+        ...config,
+    })
+
+    return normalizeAuditLogsResponse(data)
+};
+
+/** @deprecated Use getMyAuditLogs or getWorkspaceAuditLogs */
+export const getAuditLogs = async (params = {}, config = {}) => {
+    if (params.spaceId) {
+        const { spaceId, ...rest } = params
+        return getWorkspaceAuditLogs(spaceId, rest, config)
+    }
+
+    return getMyAuditLogs(params, config)
+};
+
 export const getAuditLogById = async (id) => {
     const { data } = await apiClient.get(`/audit-logs/${id}`);
 
     return data;
 };
+
+const auditService = {
+    getMyAuditLogs,
+    getWorkspaceAuditLogs,
+    getAuditLogs,
+    getAuditLogById,
+};
+
+export default auditService;

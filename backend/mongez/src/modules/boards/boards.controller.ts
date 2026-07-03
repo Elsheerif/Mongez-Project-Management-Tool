@@ -40,7 +40,8 @@ export class BoardsController {
 
   @Post()
   @AuditLog({ action: 'board.created', entityType: 'Board' })
-  @UseGuards(BoardAccessGuard)
+  @UseGuards(BoardAccessGuard, PermissionsGuard)
+  @RequirePermissions(['create', 'board'])
   @ApiOperation({ summary: 'Create a board (auto-creates 4 default columns)' })
   async create(@Body() dto: CreateBoardDto) {
     return this.boardsService.create(dto);
@@ -55,7 +56,8 @@ export class BoardsController {
 
   @Patch(':id')
   @AuditLog({ action: 'board.updated', entityType: 'Board', entityIdParam: 'id' })
-  @UseGuards(BoardAccessGuard)
+  @UseGuards(BoardAccessGuard, PermissionsGuard)
+  @RequirePermissions(['update', 'board'])
   @ApiOperation({ summary: 'Update board name or type' })
   async update(@Param('id') id: string, @Body() dto: UpdateBoardDto) {
     return this.boardsService.update(id, dto);
@@ -73,7 +75,8 @@ export class BoardsController {
 
   @Post(':id/columns')
   @AuditLog({ action: 'board_column.created', entityType: 'BoardColumn', entityIdParam: 'id' })
-  @UseGuards(BoardAccessGuard)
+  @UseGuards(BoardAccessGuard, PermissionsGuard)
+  @RequirePermissions(['update', 'board'])
   @ApiOperation({ summary: 'Add a new column to the board' })
   async addColumn(@Param('id') boardId: string, @Body() dto: CreateColumnDto) {
     return this.boardsService.addColumn(boardId, dto);
@@ -81,7 +84,8 @@ export class BoardsController {
 
   @Patch(':id/columns/reorder')
   @AuditLog({ action: 'board_columns.reordered', entityType: 'Board', entityIdParam: 'id' })
-  @UseGuards(BoardAccessGuard)
+  @UseGuards(BoardAccessGuard, PermissionsGuard)
+  @RequirePermissions(['update', 'board'])
   @ApiOperation({ summary: 'Reorder columns (drag-and-drop) — send full new order array' })
   async reorderColumns(@Param('id') boardId: string, @Body() dto: ReorderColumnsDto) {
     return this.boardsService.reorderColumns(boardId, dto);
@@ -89,7 +93,8 @@ export class BoardsController {
 
   @Patch(':id/columns/:colId')
   @AuditLog({ action: 'board_column.updated', entityType: 'BoardColumn', entityIdParam: 'colId' })
-  @UseGuards(BoardAccessGuard)
+  @UseGuards(BoardAccessGuard, PermissionsGuard)
+  @RequirePermissions(['update', 'board'])
   @ApiOperation({ summary: 'Update a column (name, color, wipLimit)' })
   async updateColumn(
     @Param('id') boardId: string,
@@ -101,7 +106,8 @@ export class BoardsController {
 
   @Delete(':id/columns/:colId')
   @AuditLog({ action: 'board_column.deleted', entityType: 'BoardColumn', entityIdParam: 'colId' })
-  @UseGuards(BoardAccessGuard)
+  @UseGuards(BoardAccessGuard, PermissionsGuard)
+  @RequirePermissions(['delete', 'board'])
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Soft delete a column' })
   async deleteColumn(

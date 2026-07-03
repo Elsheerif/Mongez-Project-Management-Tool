@@ -7,9 +7,17 @@ export class InviteMemberDto {
   @IsOptional()
   @IsString()
   role?: string = 'MEMBER';
+
+  @IsOptional()
+  @IsString()
+  departmentId?: string;
 }
 
 export class UpdateMemberRoleDto {
   @IsString()
   role: string;
+
+  @IsOptional()
+  @IsString()
+  departmentId?: string;
 }

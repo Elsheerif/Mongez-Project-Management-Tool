@@ -6,6 +6,8 @@ import Toolbar from '../home/toolbar/Toolbar';
 import { useAppContext } from '../AppContext';
 import { useTimelineQuery } from '../../hooks/useDashboardQueries';
 import { useLocaleDirection } from "../../hooks/useLocaleDirection";
+import ReadOnlyBanner from '../../components/workspace/ReadOnlyBanner';
+import { isTaskReadOnly } from '../../lib/workspaceAccess';
 import {
   formatTranslatedStatusLabel,
   getTimelineStatusColor,
@@ -174,7 +176,8 @@ function getTaskBarStyle(task, dates, scale, isRTL) {
 export default function TimelineView() {
   const { boardId } = useParams();
   const { setPath, activeBoard } = useOutletContext() || {};
-  const { activeSpace, spaces } = useAppContext();
+  const { activeSpace, spaces, flags } = useAppContext();
+  const readOnly = isTaskReadOnly(flags);
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   const { isRTL } = useLocaleDirection();
@@ -267,6 +270,7 @@ export default function TimelineView() {
     <div className="flex h-full flex-col overflow-hidden bg-slate-50 dark:bg-slate-900" dir={isRTL ? "rtl" : "ltr"}>
       <ViewTabs />
       <Toolbar />
+      {readOnly ? <ReadOnlyBanner className="mx-4 mt-3 shrink-0" /> : null}
 
       {error && (
         <div className="border-b border-red-100 bg-red-50 px-5 py-2 text-sm text-red-500 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">

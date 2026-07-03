@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FaArrowLeft, FaArrowRight, FaChartBar, FaClipboardList } from "react-icons/fa";
+import { FaArrowLeft, FaArrowRight, FaClipboardList } from "react-icons/fa";
 import { useTranslation } from "react-i18next";
 import AuthButton from "../../shared/AuthButton";
 import AuthErrorMessage from "../../shared/AuthErrorMessage";
@@ -7,22 +7,28 @@ import { useLocaleDirection } from "../../../../hooks/useLocaleDirection";
 
 const templates = [
   {
-    id: "software-dev",
-    name: "Software Development",
+    id: "project-board",
     icon: FaClipboardList,
-    description: "Sprint delivery, bug tracking, and QA workflow",
   },
   {
-    id: "ngo-ops",
-    name: "NGO Operations",
-    emoji: "Programs",
-    description: "Grant proposals, donor reviews, and budget approvals",
+    id: "ngo-operations",
+    emoji: "NGO",
   },
   {
-    id: "marketing-agency",
-    name: "Marketing Agency",
-    icon: FaChartBar,
-    description: "Creative pipeline, client review, and publishing stages",
+    id: "budget-tracker",
+    emoji: "Budget",
+  },
+  {
+    id: "education-program",
+    emoji: "Edu",
+  },
+  {
+    id: "healthcare",
+    emoji: "Health",
+  },
+  {
+    id: "blank",
+    emoji: "Blank",
   },
 ];
 
@@ -76,7 +82,7 @@ const TemplateStep = ({ selectedTemplate, onSelectTemplate, onNext, onBack }) =>
               }`}
             >
               <div className="mb-2 flex items-center justify-center text-lg text-primary">
-                {Icon ? <Icon className="text-[20px]" /> : <span className="text-[15px] font-semibold">{template.emoji}</span>}
+                {Icon ? <Icon className="text-[20px]" /> : <span className="text-[13px] font-bold tracking-wide">{template.emoji}</span>}
               </div>
               <div className="mb-0.5 text-center text-[13px] font-semibold text-text-primary">
                 {template.name}

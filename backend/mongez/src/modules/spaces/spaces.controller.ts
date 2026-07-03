@@ -23,6 +23,7 @@ import { CreateSpaceDto } from './dto/create-space.dto';
 import { UpdateSpaceDto } from './dto/update-space.dto';
 import { CreateDepartmentDto, UpdateDepartmentDto } from './dto/department.dto';
 import { InviteMemberDto, UpdateMemberRoleDto } from './dto/membership.dto';
+import { TransferOwnershipDto } from './dto/transfer-ownership.dto';
 import { PaginationDto } from '../../shared/dto/pagination.dto';
 import { AuditLogInterceptor } from '../../common/interceptors/audit-log.interceptor';
 import { AuditLog } from '../../common/decorators/audit-log.decorator';
@@ -48,6 +49,13 @@ export class SpacesController {
   @ApiOperation({ summary: 'List spaces I belong to' })
   async getAll(@Req() req: any, @Query() pagination: PaginationDto) {
     return this.spacesService.getAll(req.user.userId, pagination.page, pagination.limit);
+  }
+
+  @Get(':id/me/capabilities')
+  @UseGuards(SpaceMemberGuard)
+  @ApiOperation({ summary: 'Get current user role and permissions in this space' })
+  async getMyCapabilities(@Req() req: any, @Param('id') spaceId: string) {
+    return this.spacesService.getMyCapabilities(spaceId, req.user.userId);
   }
 
   @Get(':id')
@@ -81,15 +89,30 @@ export class SpacesController {
   @Get(':id/stats')
   @UseGuards(SpaceMemberGuard)
   @ApiOperation({ summary: 'Get task counts by status and member count' })
-  async getStats(@Param('id') id: string) {
-    return this.spacesService.getStats(id);
+  async getStats(@Param('id') id: string, @Req() req: any) {
+    return this.spacesService.getStats(id, req.user.userId);
   }
 
   @Post(':id/export')
-  @UseGuards(SpaceMemberGuard)
+  @UseGuards(SpaceMemberGuard, PermissionsGuard)
+  @SpaceRoles('OWNER', 'ADMIN')
+  @RequirePermissions(['manage', 'space'])
   @ApiOperation({ summary: 'Request workspace JSON export (runs in background)' })
   async requestExport(@Req() req: any, @Param('id') id: string) {
     return this.spacesService.requestExport(id, req.user.userId);
+  }
+
+  @Post(':id/transfer-ownership')
+  @AuditLog({ action: 'space.ownership_transferred', entityType: 'Space', entityIdParam: 'id' })
+  @UseGuards(SpaceMemberGuard)
+  @SpaceRoles('OWNER')
+  @ApiOperation({ summary: 'Transfer workspace ownership to another member' })
+  async transferOwnership(
+    @Req() req: any,
+    @Param('id') spaceId: string,
+    @Body() dto: TransferOwnershipDto,
+  ) {
+    return this.spacesService.transferOwnership(spaceId, req.user.userId, dto);
   }
 
   // ─── Departments ───────────────────────────────────────────
@@ -97,8 +120,8 @@ export class SpacesController {
   @Get(':id/departments')
   @UseGuards(SpaceMemberGuard)
   @ApiOperation({ summary: 'List departments in space' })
-  async getDepartments(@Param('id') spaceId: string) {
-    return this.spacesService.getDepartments(spaceId);
+  async getDepartments(@Req() req: any, @Param('id') spaceId: string) {
+    return this.spacesService.getDepartments(spaceId, req.user.userId);
   }
 
   @Post(':id/departments')
@@ -114,11 +137,15 @@ export class SpacesController {
   @Patch(':spaceId/departments/:deptId')
   @AuditLog({ action: 'department.updated', entityType: 'Department', entityIdParam: 'deptId' })
   @UseGuards(SpaceMemberGuard, PermissionsGuard)
-  @SpaceRoles('OWNER', 'ADMIN')
-  @RequirePermissions(['manage', 'board'])
+  @SpaceRoles('OWNER', 'ADMIN', 'HEAD')
+  @RequirePermissions(['update', 'board'])
   @ApiOperation({ summary: 'Update a department' })
-  async updateDepartment(@Param('deptId') deptId: string, @Body() dto: UpdateDepartmentDto) {
-    return this.spacesService.updateDepartment(deptId, dto);
+  async updateDepartment(
+    @Req() req: any,
+    @Param('deptId') deptId: string,
+    @Body() dto: UpdateDepartmentDto,
+  ) {
+    return this.spacesService.updateDepartment(deptId, dto, req.user.userId);
   }
 
   @Delete(':spaceId/departments/:deptId')
@@ -137,28 +164,29 @@ export class SpacesController {
   @Get(':id/members')
   @UseGuards(SpaceMemberGuard)
   @ApiOperation({ summary: 'List space members with roles' })
-  async getMembers(@Param('id') spaceId: string) {
-    return this.spacesService.getMembers(spaceId);
+  async getMembers(@Req() req: any, @Param('id') spaceId: string) {
+    return this.spacesService.getMembers(spaceId, req.user.userId);
   }
 
   @Patch(':id/members/:userId/role')
 @AuditLog({ action: 'membership.role_changed', entityType: 'Membership', entityIdParam: 'id' })
 @UseGuards(SpaceMemberGuard, PermissionsGuard)
-@SpaceRoles('OWNER', 'ADMIN')
+@SpaceRoles('OWNER', 'ADMIN', 'HEAD')
 @RequirePermissions(['manage', 'member'])
 @ApiOperation({ summary: "Change a member's role" })
 async changeRole(
+  @Req() req: any,
   @Param('id') spaceId: string,
   @Param('userId') userId: string,
   @Body() dto: UpdateMemberRoleDto,
 ) {
-  return this.spacesService.changeRole(spaceId, userId, dto);
+  return this.spacesService.changeRole(spaceId, userId, dto, req.user.userId);
 }
 
   @Delete(':id/members/:userId')
   @AuditLog({ action: 'membership.member_removed', entityType: 'Membership', entityIdParam: 'id' })
   @UseGuards(SpaceMemberGuard, PermissionsGuard)
-  @SpaceRoles('OWNER', 'ADMIN')
+  @SpaceRoles('OWNER', 'ADMIN', 'HEAD')
   @RequirePermissions(['manage', 'member'])
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Remove a member from space' })
@@ -184,31 +212,35 @@ async changeRole(
   @Post(':id/invitations')
   @AuditLog({ action: 'invitation.created', entityType: 'Invitation', entityIdParam: 'id' })
   @UseGuards(SpaceMemberGuard, PermissionsGuard)
-  @SpaceRoles('OWNER', 'ADMIN')
+  @SpaceRoles('OWNER', 'ADMIN', 'HEAD')
   @RequirePermissions(['manage', 'member'])
   @ApiOperation({ summary: 'Invite a user by email' })
-  async inviteMember(@Param('id') spaceId: string, @Body() dto: InviteMemberDto) {
-    return this.spacesService.inviteMember(spaceId, dto);
+  async inviteMember(
+    @Req() req: any,
+    @Param('id') spaceId: string,
+    @Body() dto: InviteMemberDto,
+  ) {
+    return this.spacesService.inviteMember(spaceId, dto, req.user.userId);
   }
 
   @Get(':id/invitations')
   @UseGuards(SpaceMemberGuard, PermissionsGuard)
-  @SpaceRoles('OWNER', 'ADMIN')
+  @SpaceRoles('OWNER', 'ADMIN', 'HEAD')
   @RequirePermissions(['read', 'member'])
   @ApiOperation({ summary: 'List pending invitations' })
-  async getPendingInvitations(@Param('id') spaceId: string) {
-    return this.spacesService.getPendingInvitations(spaceId);
+  async getPendingInvitations(@Req() req: any, @Param('id') spaceId: string) {
+    return this.spacesService.getPendingInvitations(spaceId, req.user.userId);
   }
 
   @Delete(':id/invitations/:inviteId')
   @AuditLog({ action: 'invitation.cancelled', entityType: 'Invitation', entityIdParam: 'inviteId' })
   @UseGuards(SpaceMemberGuard, PermissionsGuard)
-  @SpaceRoles('OWNER', 'ADMIN')
+  @SpaceRoles('OWNER', 'ADMIN', 'HEAD')
   @RequirePermissions(['manage', 'member'])
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Cancel a pending invitation' })
-  async cancelInvitation(@Param('inviteId') inviteId: string): Promise<void> {
-    await this.spacesService.cancelInvitation(inviteId);
+  async cancelInvitation(@Req() req: any, @Param('id') spaceId: string, @Param('inviteId') inviteId: string): Promise<void> {
+    await this.spacesService.cancelInvitation(inviteId, req.user.userId, spaceId);
   }
 }
 

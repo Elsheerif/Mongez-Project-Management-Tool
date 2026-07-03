@@ -1,7 +1,8 @@
 import { useCallback, useState } from "react";
 import Navbar from "../../components/layout/Navbar";
 import AISidebar from "../../components/ai/AISidebar";
-import AINudge from "../../components/ai/AINudge";
+import NotificationNudge from "../../components/notifications/NotificationNudge";
+import DepartmentScopeBanner from "../../components/workspace/DepartmentScopeBanner";
 import FAB from "../../components/ui/FAB";
 import PostOnboardingWalkthrough from "../../components/onboarding/PostOnboardingWalkthrough";
 import { Outlet, useOutletContext, useLocation } from "react-router";
@@ -42,6 +43,7 @@ const Home = ({ path, setPath }) => {
             isSidebarOpen={isSidebarOpen}
             path={path}
           />
+          <DepartmentScopeBanner className="mx-5 mt-3 shrink-0" />
           <ErrorBoundary key={location.pathname.split("/")[1] || "root"}>
             <Outlet context={{ setPath, activeBoard }} />
           </ErrorBoundary>
@@ -49,7 +51,7 @@ const Home = ({ path, setPath }) => {
 
       {/* Portals / overlays */}
       <FAB />
-      <AINudge />
+      <NotificationNudge />
       <AISidebar open={aiOpen} onClose={() => setAiOpen(false)} />
       <PostOnboardingWalkthrough open={walkthroughOpen} onClose={closeWalkthrough} />
     </>

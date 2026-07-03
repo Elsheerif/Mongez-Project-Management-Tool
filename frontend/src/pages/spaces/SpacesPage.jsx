@@ -11,6 +11,7 @@ import { useToast } from "../../context/ToastContext";
 import { useLocaleDirection } from "../../hooks/useLocaleDirection";
 import { getErrorMessage } from "../../utils/errorMessage";
 import { readActiveSpaceId, removeActiveSpaceId, writeActiveSpaceId } from "../../utils/appStorageKeys";
+import { useAppContext } from "../AppContext";
 
 const QUOTA = { total: 5 };
 
@@ -19,6 +20,8 @@ export default function SpacesPage({ setPath }) {
   const { dir, isRTL } = useLocaleDirection();
   const navigate = useNavigate();
   const toast = useToast();
+  const { flags } = useAppContext();
+  const canCreateWorkspace = !flags?.isViewer;
   const { data: spaces, isLoading, error } = useSpaces();
   const createMutation = useCreateSpace();
   const updateMutation = useUpdateSpace();
@@ -141,7 +144,7 @@ export default function SpacesPage({ setPath }) {
                 ))
               )}
 
-              {!isLoading && !error ? (
+              {!isLoading && !error && canCreateWorkspace ? (
                 <CreateSpaceCard
                   remaining={remaining}
                   onClick={() => setShowCreateModal(true)}

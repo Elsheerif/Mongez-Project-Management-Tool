@@ -3,6 +3,7 @@ import { FaArrowLeft, FaArrowRight } from "react-icons/fa";
 import { useTranslation } from "react-i18next";
 import AuthButton from "../../shared/AuthButton";
 import AuthErrorMessage from "../../shared/AuthErrorMessage";
+import AuthDropdown from "../../shared/AuthDropdown";
 import AuthInput from "../../shared/AuthInput";
 import { useLocaleDirection } from "../../../../hooks/useLocaleDirection";
 
@@ -16,12 +17,7 @@ const industryValues = [
   "Other",
 ];
 
-// Values sent to the API must be ISO-3166 country codes (backend
-// CompleteOnboardingDto example uses "EG", not "Egypt").
 const countryValues = ["EG", "SA", "AE", "JO", "OTHER"];
-
-const selectClasses =
-  "w-full cursor-pointer rounded-lg border-[1.5px] border-border bg-white px-3.5 py-[11px] text-[13px] text-start transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10";
 
 const OrganizationStep = ({ values, onChange, onNext, onBack }) => {
   const { t } = useTranslation();
@@ -31,17 +27,35 @@ const OrganizationStep = ({ values, onChange, onNext, onBack }) => {
   const countryLabels = t("registerUi.organization.countries", { returnObjects: true });
   const sizeOptions = t("registerUi.organization.sizes", { returnObjects: true });
 
+  const industryOptions = [
+    { value: "", label: t("registerUi.organization.selectIndustry") },
+    ...industryValues.map((industry, index) => ({
+      value: industry,
+      label: industryLabels[index] || industry,
+    })),
+  ];
+
+  const countryOptions = countryValues.map((country, index) => ({
+    value: country,
+    label: countryLabels[index] || country,
+  }));
+
   const handleContinue = () => {
-    if (!values.name.trim()) {
+    const trimmedName = values.name.trim();
+    if (!trimmedName) {
       setError(t("registerUi.organization.validations.nameRequired"));
-      return;
-    }
-    if (values.name.trim().length < 2) {
-      setError(t("registerUi.organization.validations.nameTooShort"));
       return;
     }
     setError("");
     onNext();
+  };
+
+  const handleNameChange = (event) => {
+    const nextValue = event.target.value;
+    onChange("name", nextValue);
+    if (error && nextValue.trim()) {
+      setError("");
+    }
   };
 
   return (
@@ -58,27 +72,17 @@ const OrganizationStep = ({ values, onChange, onNext, onBack }) => {
         <AuthInput
           label={t("registerUi.organization.organizationName")}
           value={values.name}
-          onChange={(event) => onChange("name", event.target.value)}
+          onChange={handleNameChange}
           placeholder={t("registerUi.organization.organizationNamePlaceholder")}
         />
 
-        <div>
-          <label className="mb-1.5 block text-[13px] font-semibold text-text-primary text-start">
-            {t("registerUi.organization.industry")}
-          </label>
-          <select
-            value={values.industry}
-            onChange={(event) => onChange("industry", event.target.value)}
-            className={selectClasses}
-          >
-            <option value="">{t("registerUi.organization.selectIndustry")}</option>
-            {industryValues.map((industry, index) => (
-              <option key={industry} value={industry}>
-                {industryLabels[index] || industry}
-              </option>
-            ))}
-          </select>
-        </div>
+        <AuthDropdown
+          label={t("registerUi.organization.industry")}
+          value={values.industry}
+          onChange={(nextValue) => onChange("industry", nextValue)}
+          options={industryOptions}
+          placeholder={t("registerUi.organization.selectIndustry")}
+        />
 
         <div>
           <label className="mb-2 block text-[13px] font-semibold text-text-primary text-start">
@@ -106,22 +110,12 @@ const OrganizationStep = ({ values, onChange, onNext, onBack }) => {
           </div>
         </div>
 
-        <div>
-          <label className="mb-1.5 block text-[13px] font-semibold text-text-primary text-start">
-            {t("registerUi.organization.country")}
-          </label>
-          <select
-            value={values.country}
-            onChange={(event) => onChange("country", event.target.value)}
-            className={selectClasses}
-          >
-            {countryValues.map((country, index) => (
-              <option key={country} value={country}>
-                {countryLabels[index] || country}
-              </option>
-            ))}
-          </select>
-        </div>
+        <AuthDropdown
+          label={t("registerUi.organization.country")}
+          value={values.country}
+          onChange={(nextValue) => onChange("country", nextValue)}
+          options={countryOptions}
+        />
 
         <AuthErrorMessage>{error}</AuthErrorMessage>
 

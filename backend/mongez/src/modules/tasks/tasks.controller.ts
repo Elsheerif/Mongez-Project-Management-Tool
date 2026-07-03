@@ -7,6 +7,7 @@ import { SpaceMemberGuard } from '../spaces/guards/space-member.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
 import { TasksService } from './tasks.service';
+import { SpaceAccessService } from '../../common/services/space-access.service';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { MoveTaskDto } from './dto/move-task.dto';
@@ -23,7 +24,10 @@ import { PaginationDto, paginate } from '../../shared/dto/pagination.dto';
 @UseGuards(JwtAuthGuard)
 @Controller()
 export class TasksController {
-  constructor(private readonly tasksService: TasksService) {}
+  constructor(
+    private readonly tasksService: TasksService,
+    private readonly spaceAccess: SpaceAccessService,
+  ) {}
 
   @Post('tasks')
   @UseGuards(SpaceMemberGuard, PermissionsGuard)
@@ -44,10 +48,23 @@ export class TasksController {
   @Get('spaces/:spaceId/tasks')
   @UseGuards(SpaceMemberGuard)
   @ApiOperation({ summary: 'List tasks in a space' })
-  async getBySpace(@Param('spaceId') spaceId: string, @Query() filters: ListSpaceTasksDto) {
+  async getBySpace(
+    @Req() req: any,
+    @Param('spaceId') spaceId: string,
+    @Query() filters: ListSpaceTasksDto,
+  ) {
     const pageNum = filters.page ? parseInt(filters.page, 10) : 1;
     const limitNum = filters.limit ? parseInt(filters.limit, 10) : 20;
-    const { data, total } = await this.tasksService.getSpaceTasks(spaceId, pageNum, limitNum);
+    const departmentId = await this.spaceAccess.resolveAnalyticsDepartmentScope(
+      req.user.userId,
+      spaceId,
+    );
+    const { data, total } = await this.tasksService.getSpaceTasks(
+      spaceId,
+      pageNum,
+      limitNum,
+      departmentId,
+    );
     return paginate(data, total, pageNum, limitNum);
   }
 
@@ -82,21 +99,24 @@ export class TasksController {
   }
 
   @Patch('tasks/:id')
-  @UseGuards(TaskAccessGuard)
+  @UseGuards(TaskAccessGuard, PermissionsGuard)
+  @RequirePermissions(['update', 'task'])
   @ApiOperation({ summary: 'Update task' })
   async update(@Req() req: any, @Param('id') id: string, @Body() dto: UpdateTaskDto) {
     return this.tasksService.updateTask(id, dto, req.user.userId, req.taskSpaceId);
   }
 
   @Patch('tasks/:id/move')
-  @UseGuards(TaskAccessGuard)
+  @UseGuards(TaskAccessGuard, PermissionsGuard)
+  @RequirePermissions(['update', 'task'])
   @ApiOperation({ summary: 'Move to different column/position' })
   async move(@Req() req: any, @Param('id') id: string, @Body() dto: MoveTaskDto) {
     return this.tasksService.moveTask(id, dto, req.user.userId, req.taskSpaceId);
   }
 
   @Delete('tasks/:id')
-  @UseGuards(TaskAccessGuard)
+  @UseGuards(TaskAccessGuard, PermissionsGuard)
+  @RequirePermissions(['delete', 'task'])
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Soft delete task' })
   async archive(@Req() req: any, @Param('id') id: string): Promise<void> {
@@ -104,7 +124,8 @@ export class TasksController {
   }
 
   @Post('tasks/:id/comments')
-  @UseGuards(TaskAccessGuard)
+  @UseGuards(TaskAccessGuard, PermissionsGuard)
+  @RequirePermissions(['update', 'task'])
   @ApiOperation({ summary: 'Add comment' })
   async addComment(@Req() req: any, @Param('id') id: string, @Body() dto: CreateCommentDto) {
     return this.tasksService.addComment(id, dto, req.user.userId, req.taskSpaceId);
@@ -134,7 +155,8 @@ export class TasksController {
   }
 
   @Post('tasks/:id/comments/:commentId/reactions')
-  @UseGuards(TaskAccessGuard)
+  @UseGuards(TaskAccessGuard, PermissionsGuard)
+  @RequirePermissions(['update', 'task'])
   @ApiOperation({ summary: 'Toggle comment reaction' })
   async toggleCommentReaction(
     @Req() req: any,
@@ -145,7 +167,8 @@ export class TasksController {
   }
 
   @Post('tasks/:id/time-logs')
-  @UseGuards(TaskAccessGuard)
+  @UseGuards(TaskAccessGuard, PermissionsGuard)
+  @RequirePermissions(['update', 'task'])
   @ApiOperation({ summary: 'Log time' })
   async logTime(@Req() req: any, @Param('id') id: string, @Body() dto: LogTimeDto) {
     return this.tasksService.logTime(id, dto, req.user.userId);
@@ -159,14 +182,16 @@ export class TasksController {
   }
 
   @Post('tasks/:id/dependencies')
-  @UseGuards(TaskAccessGuard)
+  @UseGuards(TaskAccessGuard, PermissionsGuard)
+  @RequirePermissions(['update', 'task'])
   @ApiOperation({ summary: 'Link a blocking or related task' })
   async addDependency(@Req() req: any, @Param('id') id: string, @Body() dto: AddDependencyDto) {
     return this.tasksService.addDependency(id, dto, req.taskSpaceId);
   }
 
   @Delete('tasks/:id/dependencies/:dependencyId')
-  @UseGuards(TaskAccessGuard)
+  @UseGuards(TaskAccessGuard, PermissionsGuard)
+  @RequirePermissions(['update', 'task'])
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Remove a task dependency' })
   async removeDependency(

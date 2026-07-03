@@ -1,4 +1,4 @@
-const LANGUAGE_TRANSITION_DURATION = 620;
+const LANGUAGE_TRANSITION_DURATION = 360;
 
 export function runLanguageTransition(nextLanguage, applyChange) {
   const root = document.documentElement;
@@ -18,10 +18,10 @@ export function runLanguageTransition(nextLanguage, applyChange) {
     return transition;
   }
 
-  // Fallback
-  (async () => {
+  void (async () => {
     await applyChange();
     window.setTimeout(finishLanguageMotion, LANGUAGE_TRANSITION_DURATION);
   })();
+
   return null;
 }

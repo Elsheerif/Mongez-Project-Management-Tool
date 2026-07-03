@@ -3,7 +3,7 @@ import { Type } from 'class-transformer';
 
 export class OrganizationDto {
   @IsString()
-  @MinLength(2, { message: 'Organization name must be at least 2 characters' })
+  @MinLength(1, { message: 'Organization name is required' })
   name: string;
 
   @IsOptional()

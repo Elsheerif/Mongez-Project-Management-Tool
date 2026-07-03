@@ -10,6 +10,10 @@ import { NavLink, useLocation } from "react-router";
 import { useLocaleDirection } from "../../../hooks/useLocaleDirection";
 import { resolveAuthError } from "../../../utils/authErrorMessage";
 import { consumeReturnPath } from "../../../lib/returnNavigation";
+import {
+  buildInvitationPath,
+  getPendingInvitationToken,
+} from "../../../lib/invitationStorage";
 
 
 const LoginForm = () => {
@@ -68,10 +72,17 @@ const LoginForm = () => {
 
     try {
       await authService.login({
-        email,
+        email: email.trim().toLowerCase(),
         password,
         ...(twoFactorRequired ? { twoFactorCode: twoFactorCode.trim() } : {}),
       });
+
+      const pendingInvitationToken = getPendingInvitationToken();
+      if (pendingInvitationToken) {
+        window.location.href = buildInvitationPath(pendingInvitationToken);
+        return;
+      }
+
       window.location.href = consumeReturnPath({
         fallback: "/spaces",
         search: location.search,
@@ -103,7 +114,7 @@ const LoginForm = () => {
         type="email"
         id={emailInputId}
         value={email}
-        onChange={(e) => setEmail(e.target.value)}
+        onChange={(e) => setEmail(e.target.value.toLowerCase())}
         onBlur={() => handleBlur("email")}
         icon={FaEnvelope}
         error={touched.email ? errors.email : ""}

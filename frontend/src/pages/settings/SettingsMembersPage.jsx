@@ -16,9 +16,13 @@ import { useLocaleDirection } from "../../hooks/useLocaleDirection";
 import { useVirtualList } from "../../hooks/useVirtualList";
 import { resolveAvatarUrl } from "../../utils/avatarUrl";
 import { buildSettingsPath } from "./settingsPath";
+import { INVITE_ROLE_OPTIONS, getMemberRole, normalizeRole, getInviteRoleOptions, canManageMembersFromFlags } from "../../lib/permissions";
+import { getErrorMessage } from "../../utils/errorMessage";
+import MemberRoleEditor from "../../components/settings/MemberRoleEditor";
+import TransferOwnershipModal from "../../components/settings/TransferOwnershipModal";
+import { transferOwnership } from "../../services/api/spacesService";
 
-const ROLE_OPTIONS = ["MEMBER", "ADMIN"];
-const MANAGE_ROLES = new Set(["OWNER", "ADMIN"]);
+const ROLE_OPTIONS = INVITE_ROLE_OPTIONS;
 
 function getMemberName(member) {
   return (
@@ -36,16 +40,71 @@ function getMemberEmail(member) {
   return member?.user?.email || member?.email || "";
 }
 
-function getMemberRole(member) {
-  return member?.role?.name || member?.role || member?.spaceRole || member?.membershipRole || "MEMBER";
-}
-
 function getMemberStatus(member) {
   return member?.user?.status || member?.status || "ACTIVE";
 }
 
 function isValidInviteEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value).trim());
+}
+
+function getMemberManagementRestrictions(member, currentRole, currentUserId) {
+  const role = normalizeRole(getMemberRole(member));
+  const isSelf = member?.user?.id === currentUserId || member?.userId === currentUserId;
+  const isOwner = role === "OWNER";
+  const isAdmin = role === "ADMIN";
+
+  if (isSelf) {
+    return {
+      canChangeRole: false,
+      canRemove: false,
+      roleReasonKey: "members.restrictions.self",
+      removeReasonKey: "members.restrictions.self",
+    };
+  }
+
+  if (isOwner) {
+    return {
+      canChangeRole: false,
+      canRemove: false,
+      roleReasonKey: "members.restrictions.ownerLocked",
+      removeReasonKey: "members.restrictions.ownerLocked",
+    };
+  }
+
+  if (currentRole === "ADMIN" && isAdmin) {
+    return {
+      canChangeRole: true,
+      canRemove: false,
+      roleReasonKey: null,
+      removeReasonKey: "members.restrictions.adminPeer",
+    };
+  }
+
+  if (currentRole === "HEAD") {
+    if (isAdmin || role === "HEAD") {
+      return {
+        canChangeRole: false,
+        canRemove: false,
+        roleReasonKey: "members.restrictions.headScope",
+        removeReasonKey: "members.restrictions.headScope",
+      };
+    }
+
+    return {
+      canChangeRole: true,
+      canRemove: true,
+      roleReasonKey: null,
+      removeReasonKey: null,
+    };
+  }
+
+  return {
+    canChangeRole: true,
+    canRemove: true,
+    roleReasonKey: null,
+    removeReasonKey: null,
+  };
 }
 
 function SummaryCard({ label, value, hint }) {
@@ -59,11 +118,12 @@ function SummaryCard({ label, value, hint }) {
 }
 
 export default function SettingsMembersPage({ setPath }) {
-  const { activeSpace, activeSpaceId, error, refreshApp, user } = useAppContext();
+  const { activeSpace, activeSpaceId, activeDepartments, capabilities, error, refreshApp, user, flags, role: contextRole } = useAppContext();
   const { t, i18n } = useTranslation();
   const { isRTL } = useLocaleDirection();
   const navigate = useNavigate();
-  const [inviteForm, setInviteForm] = useState({ email: "", role: "MEMBER" });
+  const [inviteForm, setInviteForm] = useState({ email: "", role: "MEMBER", departmentId: "" });
+  const [showTransferModal, setShowTransferModal] = useState(false);
   const [pageError, setPageError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [busyAction, setBusyAction] = useState("");
@@ -111,8 +171,11 @@ export default function SettingsMembersPage({ setPath }) {
     [spaceMembers, user?.id],
   );
 
-  const currentRole = String(getMemberRole(currentMembership)).toUpperCase();
-  const canManageMembers = MANAGE_ROLES.has(currentRole);
+  const currentRole = normalizeRole(contextRole || getMemberRole(currentMembership));
+  const inviteRoleOptions = useMemo(() => getInviteRoleOptions(flags), [flags]);
+  const roleOptions = inviteRoleOptions;
+  const canManageMembers = canManageMembersFromFlags(flags);
+  const scopedDepartmentId = capabilities?.departmentId || flags?.scopedDepartmentId || "";
   const shouldVirtualizeMembers = spaceMembers.length > 35;
   const {
     handleScroll: handleMemberVirtualScroll,
@@ -165,20 +228,28 @@ export default function SettingsMembersPage({ setPath }) {
     setSuccessMessage("");
 
     try {
-      await inviteMutation.mutateAsync({
+      const payload = {
         email: inviteForm.email.trim(),
         role: inviteForm.role,
-      });
-      setInviteForm({ email: "", role: "MEMBER" });
+      };
+
+      if (flags?.isHead && scopedDepartmentId) {
+        payload.departmentId = scopedDepartmentId;
+      } else if (inviteForm.role === "HEAD") {
+        payload.departmentId = inviteForm.departmentId;
+      }
+
+      await inviteMutation.mutateAsync(payload);
+      setInviteForm({ email: "", role: "MEMBER", departmentId: "" });
       setSuccessMessage(t("members.labels.invitationQueued"));
     } catch (requestError) {
-      setPageError(requestError.message || t("members.errors.inviteFailed"));
+      setPageError(getErrorMessage(requestError, t("members.errors.inviteFailed")));
     } finally {
       setBusyAction("");
     }
   };
 
-  const handleRoleChange = async (member, nextRole) => {
+  const handleRoleChange = async (member, payload) => {
     if (!activeSpaceId || !member?.user?.id) {
       return;
     }
@@ -190,12 +261,34 @@ export default function SettingsMembersPage({ setPath }) {
     try {
       await updateRoleMutation.mutateAsync({
         userId: member.user.id,
-        role: nextRole,
+        ...payload,
       });
-      setSuccessMessage(t("members.success.roleUpdated", { name: formatMemberName(member), role: formatRole(nextRole) }));
+      setSuccessMessage(
+        t("members.success.roleUpdated", {
+          name: formatMemberName(member),
+          role: formatRole(payload.role),
+        }),
+      );
       await refreshApp?.();
     } catch (requestError) {
-      setPageError(requestError.message || t("members.errors.roleFailed"));
+      setPageError(getErrorMessage(requestError, t("members.errors.roleFailed")));
+    } finally {
+      setBusyAction("");
+    }
+  };
+
+  const handleTransferOwnership = async (targetUserId) => {
+    setBusyAction("transfer");
+    setPageError("");
+    setSuccessMessage("");
+
+    try {
+      await transferOwnership(activeSpaceId, targetUserId);
+      setShowTransferModal(false);
+      setSuccessMessage(t("members.transfer.success"));
+      await refreshApp?.();
+    } catch (requestError) {
+      throw requestError;
     } finally {
       setBusyAction("");
     }
@@ -276,7 +369,9 @@ export default function SettingsMembersPage({ setPath }) {
     const role = String(getMemberRole(member)).toUpperCase();
     const isSelf = member?.user?.id === user?.id;
     const isOwner = role === "OWNER";
-    const canEditMember = canManageMembers && !isSelf && (currentRole === "OWNER" || !isOwner);
+    const restrictions = getMemberManagementRestrictions(member, currentRole, user?.id);
+    const canEditMember = canManageMembers && restrictions.canChangeRole;
+    const canRemoveMember = canManageMembers && restrictions.canRemove;
     const isBusy = busyAction === `role-${member?.user?.id}` || busyAction === `remove-${member?.user?.id}`;
     const memberAvatarUrl = resolveAvatarUrl(member?.user?.avatarUrl || member?.avatarUrl);
 
@@ -310,39 +405,59 @@ export default function SettingsMembersPage({ setPath }) {
               {getMemberEmail(member) ? (
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{getMemberEmail(member)}</p>
               ) : null}
+              {member?.department?.name || member?.departmentId ? (
+                <p className="mt-1 text-xs font-semibold text-sky-600 dark:text-sky-300">
+                  <i className="fa-solid fa-building me-1" aria-hidden="true" />
+                  {member?.department?.name ||
+                    activeDepartments.find((department) => department.id === member.departmentId)?.name ||
+                    t("members.labels.departmentFallback")}
+                </p>
+              ) : null}
             </div>
           </div>
 
           <div className={`flex flex-wrap items-center gap-3 ${isRTL ? "justify-end" : ""}`}>
             {canManageMembers ? (
-              <select
-                value={role}
-                disabled={!canEditMember || isBusy}
-                onChange={(event) => handleRoleChange(member, event.target.value)}
-                className="rounded-2xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 outline-none transition focus:border-sky-400 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
-              >
-                {ROLE_OPTIONS.map((option) => (
-                  <option key={option} value={option}>
-                    {formatRole(option)}
-                  </option>
-                ))}
-                {role === "OWNER" ? <option value="OWNER">{t("members.roles.OWNER")}</option> : null}
-              </select>
+              <div className="flex flex-col gap-1">
+                <MemberRoleEditor
+                  member={member}
+                  currentRole={currentRole}
+                  inviteRoleOptions={roleOptions}
+                  departments={activeDepartments}
+                  disabled={!canEditMember}
+                  busy={busyAction === `role-${member?.user?.id}`}
+                  restrictionHint={restrictions.roleReasonKey ? t(restrictions.roleReasonKey) : ""}
+                  onSave={(payload) => handleRoleChange(member, payload)}
+                />
+                {restrictions.roleReasonKey ? (
+                  <span className="max-w-[180px] text-[10px] text-slate-400 dark:text-slate-500">
+                    {t(restrictions.roleReasonKey)}
+                  </span>
+                ) : null}
+              </div>
             ) : (
               <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-bold uppercase tracking-wide text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300">
                 {formatRole(role)}
               </span>
             )}
 
-            {canEditMember ? (
-              <button
-                type="button"
-                onClick={() => handleRemoveMember(member)}
-                disabled={isBusy}
-                className="rounded-2xl border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-rose-500/30 dark:text-rose-300 dark:hover:bg-rose-500/10"
-              >
-                {busyAction === `remove-${member?.user?.id}` ? t("members.labels.removing") : t("members.labels.remove")}
-              </button>
+            {canManageMembers && (canRemoveMember || restrictions.removeReasonKey) ? (
+              <div className="flex flex-col gap-1">
+                <button
+                  type="button"
+                  onClick={() => handleRemoveMember(member)}
+                  disabled={!canRemoveMember || isBusy}
+                  title={restrictions.removeReasonKey ? t(restrictions.removeReasonKey) : undefined}
+                  className="rounded-2xl border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-rose-500/30 dark:text-rose-300 dark:hover:bg-rose-500/10"
+                >
+                  {busyAction === `remove-${member?.user?.id}` ? t("members.labels.removing") : t("members.labels.remove")}
+                </button>
+                {restrictions.removeReasonKey ? (
+                  <span className="max-w-[180px] text-[10px] text-slate-400 dark:text-slate-500">
+                    {t(restrictions.removeReasonKey)}
+                  </span>
+                ) : null}
+              </div>
             ) : null}
           </div>
         </div>
@@ -492,12 +607,43 @@ export default function SettingsMembersPage({ setPath }) {
                       onChange={(event) => setInviteForm((current) => ({ ...current, role: event.target.value }))}
                       className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-sky-400 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                     >
-                      {ROLE_OPTIONS.map((option) => (
+                      {roleOptions.map((option) => (
                         <option key={option} value={option}>
                           {formatRole(option)}
                         </option>
                       ))}
                     </select>
+                    {flags?.isHead && scopedDepartmentId ? (
+                      <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                        {t("members.headDepartmentScope", {
+                          department:
+                            activeDepartments.find((department) => department.id === scopedDepartmentId)?.name ||
+                            t("members.labels.departmentFallback"),
+                        })}
+                      </p>
+                    ) : null}
+                    {!flags?.isHead && inviteForm.role === "HEAD" ? (
+                      <select
+                        value={inviteForm.departmentId}
+                        onChange={(event) =>
+                          setInviteForm((current) => ({ ...current, departmentId: event.target.value }))
+                        }
+                        className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-sky-400 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                        required
+                      >
+                        <option value="">{t("members.labels.selectDepartment")}</option>
+                        {activeDepartments.map((department) => (
+                          <option key={department.id} value={department.id}>
+                            {department.name}
+                          </option>
+                        ))}
+                      </select>
+                    ) : null}
+                    <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                      {t(`members.roleDescriptions.${inviteForm.role}`, {
+                        defaultValue: t("members.roleDescriptions.MEMBER"),
+                      })}
+                    </p>
 
                     <button
                       type="submit"
@@ -566,8 +712,39 @@ export default function SettingsMembersPage({ setPath }) {
                   </div>
                 )}
               </section>
+
+              {currentRole === "OWNER" ? (
+                <section className="rounded-3xl border border-amber-200 bg-amber-50/80 p-5 shadow-sm dark:border-amber-900/40 dark:bg-amber-950/20">
+                  <div className="mb-4">
+                    <h2 className="text-sm font-black uppercase tracking-wide text-amber-800 dark:text-amber-200">
+                      {t("members.transfer.cardTitle")}
+                    </h2>
+                    <p className="mt-1 text-sm leading-relaxed text-amber-900/80 dark:text-amber-100/80">
+                      {t("members.transfer.cardDescription")}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowTransferModal(true)}
+                    disabled={busyAction === "transfer"}
+                    className="min-h-11 w-full rounded-2xl border border-amber-300 bg-white px-4 py-2.5 text-sm font-bold text-amber-800 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-amber-700 dark:bg-slate-900 dark:text-amber-200"
+                  >
+                    {t("members.transfer.openModal")}
+                  </button>
+                </section>
+              ) : null}
             </aside>
     </div>
+
+      <TransferOwnershipModal
+        open={showTransferModal}
+        onClose={() => setShowTransferModal(false)}
+        workspaceName={activeSpace?.name}
+        members={spaceMembers}
+        currentUserId={user?.id}
+        onConfirm={handleTransferOwnership}
+        busy={busyAction === "transfer"}
+      />
   </div>
   );
 }

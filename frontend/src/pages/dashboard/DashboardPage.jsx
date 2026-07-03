@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useAppContext } from "../AppContext";
 import { useDashboardAnalyticsQuery } from "../../hooks/useDashboardQueries";
 import { useLocaleDirection } from "../../hooks/useLocaleDirection";
+import { useScopedDepartmentFilters } from "../../hooks/useScopedDepartmentFilters";
 import analyticsService from "../../services/api/analyticsService";
 import MongezAIIcon from "../../components/ui/MongezAIIcon";
 
@@ -222,14 +223,19 @@ function DistributionChart({ items, emptyLabel, locale }) {
 function DashboardPage() {
   const { setPath } = useOutletContext() || {};
   const navigate = useNavigate();
-  const { activeSpace, spaces } = useAppContext();
+  const { activeSpace, spaces, flags } = useAppContext();
   const { t, i18n } = useTranslation();
   const { isRTL } = useLocaleDirection();
   const spaceId = activeSpace?.id || spaces[0]?.id;
+  const { isScopeLocked, lockedDepartmentId } = useScopedDepartmentFilters(spaceId);
+  const scopeFilters = useMemo(
+    () => (lockedDepartmentId ? { departmentId: lockedDepartmentId } : {}),
+    [lockedDepartmentId],
+  );
   const [actionError, setActionError] = useState("");
   const [exporting, setExporting] = useState(false);
   const locale = i18n.language?.startsWith("ar") ? "ar-EG" : "en-US";
-  const dashboardQuery = useDashboardAnalyticsQuery(spaceId);
+  const dashboardQuery = useDashboardAnalyticsQuery(spaceId, scopeFilters);
   const loading = dashboardQuery.isLoading || dashboardQuery.isFetching;
   const stats = normalizeStats(dashboardQuery.data?.stats);
   const activity = normalizeList(dashboardQuery.data?.activity);
@@ -415,10 +421,17 @@ function DashboardPage() {
         
         {/* Page Title Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 border-b border-slate-200 pb-5 dark:border-slate-700">
-          <h1 className="flex items-center gap-2.5 text-xl font-bold text-slate-900 dark:text-slate-100">
-            <i className="fa-solid fa-chart-pie text-blue-500" />
-            {t("dashboard.title")}
-          </h1>
+          <div>
+            <h1 className="flex items-center gap-2.5 text-xl font-bold text-slate-900 dark:text-slate-100">
+              <i className="fa-solid fa-chart-pie text-blue-500" />
+              {t("dashboard.title")}
+            </h1>
+            {isScopeLocked ? (
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {t("dashboard.scopedMetricsHint")}
+              </p>
+            ) : null}
+          </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -431,6 +444,7 @@ function DashboardPage() {
               <i className="fa-solid fa-rotate" />
               {t("dashboard.refresh")}
             </button>
+            {flags?.canExportWorkspace ? (
             <button 
               type="button" 
               className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700" 
@@ -440,6 +454,7 @@ function DashboardPage() {
               <i className={`fa-solid ${exporting ? "fa-spinner fa-spin" : "fa-download"}`} />
               {exporting ? t("dashboard.exporting") : t("dashboard.export")}
             </button>
+            ) : null}
           </div>
         </div>
 

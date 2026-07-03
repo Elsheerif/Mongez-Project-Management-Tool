@@ -8,6 +8,7 @@ import ResultItem from "../../components/search/ResultItem";
 import { useAppContext } from "../AppContext";
 import { useGlobalSearch } from "../../hooks/api/useSearch";
 import { useSpaceMembersQuery } from "../../hooks/useSettingsQueries";
+import { useScopedDepartmentFilters } from "../../hooks/useScopedDepartmentFilters";
 import { useLocaleDirection } from "../../hooks/useLocaleDirection";
 import { mapSearchResults } from "../../utils/searchResultUtils";
 
@@ -22,6 +23,7 @@ export default function SearchPage() {
   const [activeFilter, setActiveFilter] = useState("all");
 
   const { activeSpaceId } = useAppContext();
+  const { isScopeLocked } = useScopedDepartmentFilters(activeSpaceId);
   const { data: rawSearchResults, isLoading: searchLoading } = useGlobalSearch(activeQuery, activeSpaceId);
   const { data: spaceMembers, isLoading: membersLoading } = useSpaceMembersQuery(activeSpaceId);
 
@@ -100,6 +102,14 @@ export default function SearchPage() {
         <SearchHero query={query} onQueryChange={handleQueryChange} onSearch={handleSearch} />
       ) : (
         <div className="mx-auto max-w-[820px] px-6 py-6">
+          {isScopeLocked ? (
+            <p
+              role="status"
+              className="mb-4 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-sm text-sky-900 dark:border-sky-900/40 dark:bg-sky-950/30 dark:text-sky-100"
+            >
+              {t("searchPage.departmentScopeHint")}
+            </p>
+          ) : null}
           <ResultFilterTabs tabs={tabs} activeId={activeFilter} onChange={setActiveFilter} />
 
           {isLoading ? (

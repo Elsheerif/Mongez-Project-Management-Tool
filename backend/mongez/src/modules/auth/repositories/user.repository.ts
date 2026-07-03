@@ -89,8 +89,9 @@ export class UserRepository {
   }
 
   async findByEmailWithPassword(email: string): Promise<UserWithPassword | null> {
+    const normalizedEmail = email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({
-      where: { email },
+      where: { email: normalizedEmail },
       select: {
         id: true,
         email: true,
@@ -128,8 +129,9 @@ export class UserRepository {
   }
 
   async existsByEmail(email: string): Promise<boolean> {
+    const normalizedEmail = email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({
-      where: { email },
+      where: { email: normalizedEmail },
       select: { id: true },
     });
     return !!user;

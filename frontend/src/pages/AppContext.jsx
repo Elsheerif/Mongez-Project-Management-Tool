@@ -1,9 +1,17 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useRef } from "react";
 import { useSelector } from "react-redux";
+import { useNavigate } from "react-router";
 import boardsService from "../services/api/boardsService";
 import membersService from "../services/api/membersService";
 import spacesService from "../services/api/spacesService";
 import { useSocket } from "../context/SocketContext";
+import { useSpacePermissionHelpers } from "../hooks/useSpaceCapabilities";
+import {
+  DEFAULT_CAPABILITY_FLAGS,
+  filterDepartmentsForUser,
+  hasPermission,
+  normalizeRole,
+} from "../lib/permissions";
 import {
   readActiveSpaceId,
   writeActiveSpaceId,
@@ -38,6 +46,7 @@ function flattenBoards(boardsByDepartment) {
 }
 
 export function AppProvider({ children }) {
+  const navigate = useNavigate();
   const user = useSelector((state) => state.users?.user || null);
   const { getSpacePresence } = useSocket();
   const [spaces, setSpaces] = useState([]);
@@ -59,6 +68,15 @@ export function AppProvider({ children }) {
   const [activeBoardId, setActiveBoardId] = useState(() => readStorage(ACTIVE_BOARD_STORAGE_KEY) || "");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  const {
+    capabilities,
+    flags,
+    permissions,
+    role: spaceRole,
+    can,
+    isLoading: capabilitiesLoading,
+  } = useSpacePermissionHelpers(activeSpaceId);
 
   const fetchSpaces = useCallback(async () => {
     const response = await spacesService.getSpaces();
@@ -129,6 +147,12 @@ export function AppProvider({ children }) {
 
     try {
       const list = await fetchSpaces();
+
+      if (list.length === 0) {
+        navigate("/onboarding", { replace: true });
+        return;
+      }
+
       const nextSpaceId =
         list.find((space) => space.id === activeSpaceId)?.id ||
         list[0]?.id ||
@@ -157,7 +181,7 @@ export function AppProvider({ children }) {
     } finally {
       setLoading(false);
     }
-  }, [activeBoardId, activeSpaceId, ensureSpaceData, fetchSpaces]);
+  }, [activeBoardId, activeSpaceId, ensureSpaceData, fetchSpaces, navigate]);
 
   useEffect(() => {
     void refreshApp();
@@ -216,15 +240,24 @@ export function AppProvider({ children }) {
     );
   }, [user?.avatarUrl, user?.id, user?.name]);
 
-  const activeSpace = useMemo(
-    () => spaces.find((space) => space.id === activeSpaceId) || null,
-    [spaces, activeSpaceId],
-  );
+  const activeSpace = useMemo(() => {
+    const space = spaces.find((item) => item.id === activeSpaceId) || null;
+    if (!space) {
+      return null;
+    }
 
-  const activeDepartments = useMemo(
-    () => departmentsBySpace[activeSpaceId] || [],
-    [departmentsBySpace, activeSpaceId],
-  );
+    const resolvedRole = spaceRole || (space.isOwner ? "OWNER" : undefined);
+
+    return {
+      ...space,
+      role: resolvedRole,
+    };
+  }, [spaces, activeSpaceId, spaceRole]);
+
+  const activeDepartments = useMemo(() => {
+    const departments = departmentsBySpace[activeSpaceId] || [];
+    return filterDepartmentsForUser(departments, capabilities);
+  }, [departmentsBySpace, activeSpaceId, capabilities]);
 
   const activeBoards = useMemo(
     () => activeDepartments.flatMap((department) => boardsByDepartment[department.id] || []),
@@ -321,8 +354,13 @@ export function AppProvider({ children }) {
       activeBoard,
       activeBoardId,
       boardsByDepartment: boardsByDepartmentList,
-      loading,
+      loading: loading || capabilitiesLoading,
       error,
+      capabilities,
+      flags: flags || DEFAULT_CAPABILITY_FLAGS,
+      permissions: permissions || [],
+      role: spaceRole,
+      can,
       fetchSpaces: refreshApp,
       refreshApp,
       setActiveSpace,
@@ -340,7 +378,13 @@ export function AppProvider({ children }) {
       activeBoardId,
       boardsByDepartmentList,
       loading,
+      capabilitiesLoading,
       error,
+      capabilities,
+      flags,
+      permissions,
+      spaceRole,
+      can,
       refreshApp,
       setActiveSpace,
       setActiveBoard,

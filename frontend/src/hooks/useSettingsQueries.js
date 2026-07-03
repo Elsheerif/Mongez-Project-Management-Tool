@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import { SPACE_CAPABILITIES_QUERY_KEY } from "./useSpaceCapabilities";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDispatch, useStore } from "react-redux";
 import calendarService from "../services/api/calendarService";
@@ -210,9 +211,11 @@ export function useUpdateSpaceMemberRoleMutation(spaceId) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ userId, role }) => membersService.updateMemberRole(spaceId, userId, role),
+    mutationFn: ({ userId, role, departmentId }) =>
+      membersService.updateMemberRole(spaceId, userId, { role, departmentId }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["settings", "members", spaceId] });
+      queryClient.invalidateQueries({ queryKey: SPACE_CAPABILITIES_QUERY_KEY(spaceId) });
     },
   });
 }

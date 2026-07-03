@@ -25,7 +25,7 @@ export class SearchService {
    * Unified global search across multiple entity types, scoped to a tenant.
    */
   async globalSearch(userId: string, options: SearchOptionsDto): Promise<SearchResult> {
-    const { q, spaceId, types = ['task', 'approval', 'file', 'comment'] } = options;
+    const { q, spaceId, types = ['task', 'approval', 'file', 'comment'], departmentId } = options;
 
     const [tasks, approvals, files, comments] = await Promise.all([
       types.includes('task') ? this.searchTasks(q, spaceId, options) : Promise.resolve([]),
@@ -64,6 +64,7 @@ export class SearchService {
         AND t."searchVector" @@ plainto_tsquery(${query})
         AND t."isArchived" = false
         AND t."deletedAt" IS NULL
+        ${options.departmentId ? Prisma.sql`AND d.id = ${options.departmentId}` : Prisma.empty}
         ${options.assigneeId ? Prisma.sql`AND EXISTS (SELECT 1 FROM "task_assignments" ta WHERE ta."taskId" = t.id AND ta."userId" = ${options.assigneeId})` : Prisma.empty}
         ${options.status ? Prisma.sql`AND t.status = ${options.status}::\"TaskStatus\"` : Prisma.empty}
         ${options.overdue ? Prisma.sql`AND t."dueDate" < NOW() AND t.status NOT IN ('DONE','CANCELLED')` : Prisma.empty}
@@ -75,7 +76,12 @@ export class SearchService {
     if (!tasks.length) {
       return this.prisma.task.findMany({
         where: {
-          board: { department: { spaceId } },
+          board: {
+            department: {
+              spaceId,
+              ...(options.departmentId ? { id: options.departmentId } : {}),
+            },
+          },
           isArchived: false,
           deletedAt: null,
           ...(options.status && { status: options.status as any }),
@@ -194,13 +200,18 @@ export class SearchService {
   /**
    * Autocomplete suggestions across entities.
    */
-  async suggestions(query: string, spaceId: string): Promise<SuggestionResult[]> {
+  async suggestions(query: string, spaceId: string, departmentId?: string): Promise<SuggestionResult[]> {
     if (!query || query.trim().length < 2) return [];
+
+    const departmentWhere = {
+      spaceId,
+      ...(departmentId ? { id: departmentId } : {}),
+    };
 
     const [tasks, files] = await Promise.all([
       this.prisma.task.findMany({
         where: {
-          board: { department: { spaceId } },
+          board: { department: departmentWhere },
           isArchived: false,
           deletedAt: null,
           title: { startsWith: query, mode: 'insensitive' },
@@ -210,7 +221,7 @@ export class SearchService {
       }),
       this.prisma.attachment.findMany({
         where: {
-          task: { board: { department: { spaceId } } },
+          task: { board: { department: departmentWhere } },
           fileName: { startsWith: query, mode: 'insensitive' },
         },
         select: { id: true, fileName: true },
@@ -227,18 +238,28 @@ export class SearchService {
   /**
    * Available filter facets for a space — helps the UI render dynamic filters.
    */
-  async getFilters(spaceId: string) {
+  async getFilters(spaceId: string, departmentId?: string) {
+    const departmentWhere = {
+      spaceId,
+      ...(departmentId ? { id: departmentId } : {}),
+    };
+
+    const membershipWhere = {
+      spaceId,
+      ...(departmentId ? { departmentId } : {}),
+    };
+
     const [assignees, statuses] = await Promise.all([
       this.prisma.user.findMany({
         where: {
-          memberships: { some: { spaceId } },
-          assignedTasks: { some: { task: { board: { department: { spaceId } } } } },
+          memberships: { some: membershipWhere },
+          assignedTasks: { some: { task: { board: { department: departmentWhere } } } },
         },
         select: { id: true, name: true, avatarUrl: true },
         take: 50,
       }),
       this.prisma.task.findMany({
-        where: { board: { department: { spaceId } }, deletedAt: null },
+        where: { board: { department: departmentWhere }, deletedAt: null },
         distinct: ['status'],
         select: { status: true },
       }),

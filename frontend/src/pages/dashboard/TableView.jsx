@@ -5,6 +5,9 @@ import ViewTabs from '../home/viewtabs/ViewTabs';
 import Toolbar from '../home/toolbar/Toolbar';
 import { useBoardTableQuery, useCreateBoardTaskMutation } from '../../hooks/useDashboardQueries';
 import { useLocaleDirection } from "../../hooks/useLocaleDirection";
+import ReadOnlyBanner from '../../components/workspace/ReadOnlyBanner';
+import { useAppContext } from '../AppContext';
+import { isTaskReadOnly } from '../../lib/workspaceAccess';
 import {
   formatTranslatedStatusLabel,
   getTableStatusClasses,
@@ -29,6 +32,8 @@ function renderSortIcon(sortConfig, column, isRTL) {
 export default function TableView() {
   const { boardId } = useParams();
   const { activeBoard, setPath } = useOutletContext() || {};
+  const { flags } = useAppContext();
+  const readOnly = isTaskReadOnly(flags);
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   const { isRTL } = useLocaleDirection();
@@ -144,6 +149,7 @@ export default function TableView() {
     <div className="flex h-full flex-col overflow-hidden bg-slate-50 dark:bg-slate-900" dir={isRTL ? "rtl" : "ltr"}>
       <ViewTabs />
       <Toolbar />
+      {readOnly ? <ReadOnlyBanner className="mx-4 mt-3 shrink-0" /> : null}
 
       <div className="border-b border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-800">
         <div className={`flex flex-col gap-3 md:flex-row md:items-center md:justify-between ${isRTL ? "md:flex-row-reverse" : ""}`}>

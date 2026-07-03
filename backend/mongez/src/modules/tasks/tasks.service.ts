@@ -67,8 +67,8 @@ export class TasksService {
     return this.taskRepo.findByBoard(boardId, filters);
   }
 
-  async getSpaceTasks(spaceId: string, page = 1, limit = 50) {
-    return this.taskRepo.findBySpace(spaceId, page, limit);
+  async getSpaceTasks(spaceId: string, page = 1, limit = 50, departmentId?: string) {
+    return this.taskRepo.findBySpace(spaceId, page, limit, departmentId);
   }
 
   async createTask(dto: CreateTaskDto, userId: string, spaceId?: string, spacePrefix?: string) {

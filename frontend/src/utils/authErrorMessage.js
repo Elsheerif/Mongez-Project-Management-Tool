@@ -78,7 +78,7 @@ const BACKEND_MESSAGE_MAP = [
     key: "onboardingSetupFailed",
   },
   {
-    test: (value) => /organization name must/i.test(value),
+    test: (value) => /organization name must|organization name is required/i.test(value),
     key: "organizationNameInvalid",
   },
   {

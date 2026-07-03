@@ -88,7 +88,11 @@ describe('AIService', () => {
     // Set up default behavior for actionRepo
     actionRepo.findById.mockResolvedValue({ id: 'action-1', spaceId: 'space-1' } as any);
 
-    service = new AIService(aiGateway, requestRepo, actionRepo, cache, prisma, chatSessionRepo);
+    const spaceAccess = {
+      resolveAnalyticsDepartmentScope: jest.fn().mockResolvedValue(undefined),
+    } as any;
+
+    service = new AIService(aiGateway, requestRepo, actionRepo, cache, prisma, chatSessionRepo, spaceAccess);
   });
 
   // ─── chat / chatStream ───────────────────────────────────────

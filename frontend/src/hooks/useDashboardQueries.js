@@ -15,10 +15,13 @@ export function useBillingQuery(spaceId) {
   });
 }
 
-export function useDashboardAnalyticsQuery(spaceId) {
+export function useDashboardAnalyticsQuery(spaceId, scopeFilters = {}) {
+  const departmentId = scopeFilters.departmentId || null;
+
   return useQuery({
-    queryKey: ["dashboard", "analytics", spaceId],
+    queryKey: ["dashboard", "analytics", spaceId, departmentId],
     queryFn: async () => {
+      const filters = { spaceId, ...scopeFilters };
       const now = new Date();
       const upcomingWindow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
       const [
@@ -33,15 +36,15 @@ export function useDashboardAnalyticsQuery(spaceId) {
         approverPerformance,
         upcomingDeadlines,
       ] = await Promise.all([
-        analyticsService.getDashboardStats({ spaceId }).catch(() => ({})),
+        analyticsService.getDashboardStats(filters).catch(() => ({})),
         analyticsService.getDashboardActivity(spaceId).catch(() => []),
-        analyticsService.getDashboardTaskCompletion({ spaceId }).catch(() => []),
-        analyticsService.getDashboardPriorityBreakdown({ spaceId }).catch(() => []),
-        analyticsService.getDashboardTeamLoad({ spaceId }).catch(() => []),
-        analyticsService.getExecutiveMetrics({ spaceId }).catch(() => ({})),
-        analyticsService.getSlaMetrics({ spaceId }).catch(() => ({})),
-        analyticsService.getWorkflowAnalytics({ spaceId }).catch(() => ({})),
-        analyticsService.getApproverPerformance({ spaceId }).catch(() => []),
+        analyticsService.getDashboardTaskCompletion(filters).catch(() => []),
+        analyticsService.getDashboardPriorityBreakdown(filters).catch(() => []),
+        analyticsService.getDashboardTeamLoad(filters).catch(() => []),
+        analyticsService.getExecutiveMetrics(filters).catch(() => ({})),
+        analyticsService.getSlaMetrics(filters).catch(() => ({})),
+        analyticsService.getWorkflowAnalytics(filters).catch(() => ({})),
+        analyticsService.getApproverPerformance(filters).catch(() => []),
         tasksService.listSpaceTasks(spaceId, { limit: 200 }).then((tasks) =>
           tasks
             .filter((task) => {

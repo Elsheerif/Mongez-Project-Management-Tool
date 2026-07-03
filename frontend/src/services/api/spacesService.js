@@ -35,6 +35,11 @@ export const getSpace = async (spaceId) => {
   return data;
 };
 
+export const getMyCapabilities = async (spaceId) => {
+  const { data } = await apiClient.get(`/spaces/${spaceId}/me/capabilities`);
+  return data;
+};
+
 /**
  * Create a new workspace space.
  * 
@@ -169,9 +174,20 @@ export const leaveSpace = async (spaceId) => {
   await apiClient.delete(`/spaces/${spaceId}/members/me`);
 };
 
+export const transferOwnership = async (spaceId, targetUserId) => {
+  const { data } = await apiClient.post(`/spaces/${spaceId}/transfer-ownership`, { targetUserId });
+  return data;
+};
+
+export const requestWorkspaceExport = async (spaceId) => {
+  const { data } = await apiClient.post(`/spaces/${spaceId}/export`);
+  return data;
+};
+
 const spacesService = {
   getSpaces,
   getSpace,
+  getMyCapabilities,
   createSpace,
   updateSpace,
   deleteSpace,
@@ -182,6 +198,8 @@ const spacesService = {
   deleteDepartment,
   setActiveSpace,
   leaveSpace,
+  transferOwnership,
+  requestWorkspaceExport,
 };
 
 export default spacesService;

@@ -4,6 +4,7 @@ import { EncryptionService } from './services/encryption.service';
 import { TenantContextService } from '../common/tenant/tenant-context.service';
 import { TraceContextService } from '../infrastructure/logging/trace-context.service';
 import { SpaceAccessService } from '../common/services/space-access.service';
+import { PermissionsSeedService } from '../common/permissions/permissions-seed.service';
 
 /**
  * SharedModule — exports utilities used across all feature modules.
@@ -17,6 +18,7 @@ import { SpaceAccessService } from '../common/services/space-access.service';
     TenantContextService,
     TraceContextService,
     SpaceAccessService,
+    PermissionsSeedService,
   ],
   exports: [
     IdentifierService,
