@@ -3,18 +3,20 @@ import { useTranslation } from "react-i18next";
 import { useLocaleDirection } from "../../../hooks/useLocaleDirection";
 import { rememberReturnPath } from "../../../lib/returnNavigation";
 
+const API_BASE = import.meta.env.VITE_API_URL || "/api/v1";
+
 const providerConfig = {
   google: {
     labelKey: "google",
     icon: FaGoogle,
     iconColor: "#4285f4",
-    oauthUrl: "/api/v1/auth/google",
+    oauthUrl: `${API_BASE}/auth/google`,
   },
   microsoft: {
     labelKey: "microsoft",
     icon: FaMicrosoft,
     iconColor: "#00a8e8",
-    oauthUrl: "/api/v1/auth/microsoft", 
+    oauthUrl: `${API_BASE}/auth/microsoft`, 
   },
   whatsapp: {
     labelKey: "whatsapp",
