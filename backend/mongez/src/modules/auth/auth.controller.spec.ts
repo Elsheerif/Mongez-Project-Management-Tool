@@ -207,7 +207,7 @@ describe('AuthController', () => {
 
       expect(mockResponse.cookie).toHaveBeenCalledWith('access_token', 'a', expect.any(Object));
       expect(mockResponse.cookie).toHaveBeenCalledWith('refresh_token', 'r', expect.any(Object));
-      expect(mockResponse.redirect).toHaveBeenCalledWith('http://localhost:5173?auth=success');
+      expect(mockResponse.redirect).toHaveBeenCalledWith('http://localhost:5173/oauth/callback?auth=success');
     });
 
     it('UT-AUTH-CTRL-008: should redirect to frontend with error parameter if redirect fails', async () => {

@@ -213,6 +213,7 @@ jobs:
           containerAppName: mongez-api
           resourceGroup: mongez-rg
           imageToDeploy: ${{ secrets.ACR_LOGIN_SERVER }}/mongez-backend:latest
+          targetPort: 3000
 
       - name: Deploy Worker Container App
         uses: azure/container-apps-deploy-action@v1
@@ -233,3 +234,4 @@ jobs:
           containerAppName: mongez-ai
           resourceGroup: mongez-rg
           imageToDeploy: ${{ secrets.ACR_LOGIN_SERVER }}/mongez-ai-service:latest
+          targetPort: 8000

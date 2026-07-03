@@ -180,11 +180,11 @@ export class AuthController {
 
       // Redirect directly to frontend with success
       const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
-      return res.redirect(`${frontendUrl}?auth=success`);
+      return res.redirect(`${frontendUrl}/oauth/callback?auth=success`);
     } catch (error) {
       const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
       const errorMessage = encodeURIComponent(error instanceof Error ? error.message : 'OAuth authentication failed');
-      return res.redirect(`${frontendUrl}?auth=error&error=${errorMessage}`);
+      return res.redirect(`${frontendUrl}/oauth/callback?auth=error&error=${errorMessage}`);
     }
   }
 
