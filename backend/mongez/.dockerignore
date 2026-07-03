@@ -1,0 +1,44 @@
+# Environment files (NEVER bake secrets into images)
+.env
+.env.*
+
+# Dependencies (rebuilt in Docker)
+node_modules
+
+# Version control
+.git
+.gitignore
+
+# IDE / Editor
+.vscode
+.idea
+*.swp
+*.swo
+
+# Documentation
+*.md
+!README.md
+
+# Tests
+tests
+coverage
+jest.config*
+.jest
+
+# Lint & Format
+.eslintrc*
+.prettierrc*
+eslint.config*
+
+# Logs
+logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Docker
+Dockerfile
+docker-compose*
+.dockerignore
