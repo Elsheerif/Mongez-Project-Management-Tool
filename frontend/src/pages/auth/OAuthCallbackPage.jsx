@@ -10,6 +10,7 @@ import { consumeReturnPath, resolveReturnPath } from '../../lib/returnNavigation
 import { queryClient } from '../../lib/queryClient';
 import { clearAuthState } from '../../store/auth/authSlice';
 import { clearClientSessionData } from '../../lib/sessionCleanup';
+import { setTokens } from '../../services/api/tokenService';
 
 const OAuthCallbackPage = () => {
   const dispatch = useDispatch();
@@ -44,6 +45,7 @@ const OAuthCallbackPage = () => {
     if (result.success) {
       setStatus('success');
       setMessage(t('oauthPage.successTitle'));
+      setTokens();
 
       queryClient.invalidateQueries({ queryKey: ['auth', 'session'] });
 
