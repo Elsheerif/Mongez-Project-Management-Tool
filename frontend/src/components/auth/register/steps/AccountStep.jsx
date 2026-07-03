@@ -114,7 +114,7 @@ const AccountStep = ({
           : t("registerUi.account.description")}
       </p>
 
-      {!inviteMode ? <SocialAuthButtons providers={["google", "microsoft"]} /> : null}
+      {!inviteMode ? <SocialAuthButtons providers={["google"]} /> : null}
 
       {!inviteMode ? (
         <div className="my-5 flex items-center gap-3">
