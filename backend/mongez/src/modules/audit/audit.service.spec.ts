@@ -123,6 +123,7 @@ describe('AuditService', () => {
   describe('findBySpace()', () => {
     it('UT-AUDIT-SPACE-001: should find audit logs scoped to users who are members of space', async () => {
       prisma.membership.findMany.mockResolvedValue([{ userId: 'u-1' }, { userId: 'u-2' }]);
+      prisma.auditLog.count.mockResolvedValue(1);
       prisma.auditLog.findMany.mockResolvedValue([{ id: 'log-1' }]);
 
       const result = await service.findBySpace('space-1', {
@@ -139,15 +140,25 @@ describe('AuditService', () => {
       expect(prisma.auditLog.findMany).toHaveBeenCalledWith({
         where: {
           userId: { in: ['u-1', 'u-2'] },
-          action: 'CREATE',
+          action: { contains: 'CREATE', mode: 'insensitive' },
           entityType: 'TASK',
         },
-        include: { user: { select: { id: true, name: true, avatarUrl: true } } },
+        include: { user: { select: { id: true, name: true, email: true, avatarUrl: true } } },
         orderBy: { timestamp: 'desc' },
         skip: 0,
         take: 10,
       });
-      expect(result).toEqual([{ id: 'log-1' }]);
+      expect(result).toEqual({
+        logs: [{ id: 'log-1' }],
+        meta: {
+          total: 1,
+          page: 1,
+          pageSize: 10,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+      });
     });
   });
 

@@ -6,6 +6,7 @@ import { TaskAccessGuard } from './guards/task-access.guard';
 import { BoardAccessGuard } from '../boards/guards/board-access.guard';
 import { SpaceMemberGuard } from '../spaces/guards/space-member.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
+import { SpaceAccessService } from '../../common/services/space-access.service';
 
 describe('TasksController', () => {
   let controller: TasksController;
@@ -36,10 +37,15 @@ describe('TasksController', () => {
       getTimeLogs: jest.fn(),
     } as any;
 
+    const mockSpaceAccess = {
+      resolveAnalyticsDepartmentScope: jest.fn().mockResolvedValue(null),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       controllers: [TasksController],
       providers: [
         { provide: TasksService, useValue: service },
+        { provide: SpaceAccessService, useValue: mockSpaceAccess },
       ],
     })
       .overrideGuard(JwtAuthGuard)
@@ -113,9 +119,9 @@ describe('TasksController', () => {
     it('UT-TASK-CTRL-003B: should return paginated list of space tasks', async () => {
       service.getSpaceTasks.mockResolvedValue({ data: [{ id: 'task-1' }], total: 1 } as any);
 
-      const result = await controller.getBySpace('space-1', { page: '1', limit: '20' });
+      const result = await controller.getBySpace(mockRequest, 'space-1', { page: '1', limit: '20' });
 
-      expect(service.getSpaceTasks).toHaveBeenCalledWith('space-1', 1, 20);
+      expect(service.getSpaceTasks).toHaveBeenCalledWith('space-1', 1, 20, null);
       expect(result).toEqual({
         data: [{ id: 'task-1' }],
         meta: {
