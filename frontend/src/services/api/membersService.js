@@ -30,8 +30,9 @@ export const getMembers = async (spaceId) => {
  * @param {string} role - New role name ('OWNER', 'ADMIN', 'MEMBER', 'VIEWER')
  * @returns {Promise<Object>} Updated membership details
  */
-export const updateMemberRole = async (spaceId, userId, role) => {
-  const response = await apiClient.patch(`/spaces/${spaceId}/members/${userId}/role`, { role });
+export const updateMemberRole = async (spaceId, userId, payload) => {
+  const body = typeof payload === "string" ? { role: payload } : payload;
+  const response = await apiClient.patch(`/spaces/${spaceId}/members/${userId}/role`, body);
   return response.data;
 };
 

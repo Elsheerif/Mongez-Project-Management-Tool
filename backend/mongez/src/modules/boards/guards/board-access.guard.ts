@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import { resolveSpaceId } from '../../../common/utils/space-resolver';
+import { assertDepartmentAccess } from '../../../common/utils/department-scope.util';
 
 /**
  * BoardAccessGuard — resolves the space from a boardId in route params
@@ -28,35 +29,52 @@ export class BoardAccessGuard implements CanActivate {
     const departmentId: string | undefined = req.body?.departmentId;
 
     let spaceId: string | undefined = resolveSpaceId(req);
+    let resourceDepartmentId: string | undefined;
 
     if (boardId) {
       const board = await this.prisma.board.findUnique({
         where: { id: boardId },
-        select: { isArchived: true, department: { select: { spaceId: true } } },
+        select: {
+          isArchived: true,
+          departmentId: true,
+          department: { select: { spaceId: true } },
+        },
       });
       if (!board || board.isArchived) throw new NotFoundException('Board not found');
       spaceId = board.department.spaceId;
+      resourceDepartmentId = board.departmentId;
     } else if (departmentId) {
       const dept = await this.prisma.department.findUnique({
         where: { id: departmentId },
-        select: { spaceId: true },
+        select: { spaceId: true, id: true },
       });
       if (!dept) throw new NotFoundException('Department not found');
       spaceId = dept.spaceId;
+      resourceDepartmentId = dept.id;
     }
 
     if (!spaceId) return true; // no board/department context — skip
 
     const membership = await this.prisma.membership.findFirst({
       where: { userId, spaceId },
-      select: { role: { select: { name: true } } },
+      select: {
+        departmentId: true,
+        role: { select: { name: true } },
+      },
     });
 
     if (!membership) throw new ForbiddenException('You do not have access to this resource');
 
+    assertDepartmentAccess(
+      membership.role.name,
+      membership.departmentId,
+      resourceDepartmentId,
+    );
+
     req.spaceId = spaceId;
     req.boardSpaceId = spaceId;
     req.membershipRole = membership.role.name;
+    req.membershipDepartmentId = membership.departmentId;
     return true;
   }
 }

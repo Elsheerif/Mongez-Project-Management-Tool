@@ -41,6 +41,10 @@ import CalendarViewTabs from "./sections/CalendarViewTabs";
 import DayView from "./sections/DayView";
 import MonthView from "./sections/MonthView";
 import WeekView from "./sections/WeekView";
+import {
+  useScopedDepartmentFilters,
+  withLockedDepartmentScope,
+} from "../../hooks/useScopedDepartmentFilters";
 
 export default function CalendarPage() {
   const { setPath, activeBoard: outletBoard } = useOutletContext() || {};
@@ -55,6 +59,8 @@ export default function CalendarPage() {
   const [calendarView, setCalendarView] = useState("month");
   const [draftFilters, setDraftFilters] = useState(() => readFilters(activeSpaceId, activeBoardId));
   const [appliedFilters, setAppliedFilters] = useState(() => readFilters(activeSpaceId, activeBoardId));
+
+  const { isScopeLocked, lockedDepartmentId } = useScopedDepartmentFilters(activeSpaceId);
 
   const [selectedDayEventsExpanded, setSelectedDayEventsExpanded] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -187,14 +193,35 @@ export default function CalendarPage() {
     if (!activeSpaceId) return;
     setAppliedFilters((current) => {
       if (current.spaceId === activeSpaceId) return current;
-      return { ...current, spaceId: activeSpaceId, departmentId: "", boardId: "" };
+      const next = { ...current, spaceId: activeSpaceId, departmentId: "", boardId: "" };
+      return withLockedDepartmentScope(next, lockedDepartmentId, isScopeLocked);
     });
     setDraftFilters((current) => {
       if (current.spaceId === activeSpaceId) return current;
-      return { ...current, spaceId: activeSpaceId, departmentId: "", boardId: "" };
+      const next = { ...current, spaceId: activeSpaceId, departmentId: "", boardId: "" };
+      return withLockedDepartmentScope(next, lockedDepartmentId, isScopeLocked);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeSpaceId]);
+  }, [activeSpaceId, isScopeLocked, lockedDepartmentId]);
+
+  useEffect(() => {
+    if (!isScopeLocked || !lockedDepartmentId) {
+      return;
+    }
+
+    setAppliedFilters((current) => {
+      if (current.departmentId === lockedDepartmentId && !current.boardId) {
+        return current;
+      }
+      return withLockedDepartmentScope(current, lockedDepartmentId, isScopeLocked);
+    });
+    setDraftFilters((current) => {
+      if (current.departmentId === lockedDepartmentId && !current.boardId) {
+        return current;
+      }
+      return withLockedDepartmentScope(current, lockedDepartmentId, isScopeLocked);
+    });
+  }, [isScopeLocked, lockedDepartmentId]);
 
   // Auto-apply the user's preferred holiday country once preferences have loaded,
   // but only if the user hasn't already set one manually.

@@ -1,35 +1,9 @@
-import {
-  Injectable,
-  CanActivate,
-  ExecutionContext,
-  ForbiddenException,
-  BadRequestException,
-} from '@nestjs/common';
+import { Injectable, CanActivate, ExecutionContext, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
+import { resolveRolePermissions } from '../permissions/role-permissions.registry';
 
-/**
- * PermissionsGuard — enforces fine-grained permissions from the RolePermission table.
- *
- * Works in conjunction with @RequirePermissions(...) decorator.
- * Queries the permission set for the current user's role in the current space,
- * then checks that every required permission is granted.
- *
- * Usage:
- *   @Post('invite')
- *   @UseGuards(JwtAuthGuard, PermissionsGuard)
- *   @RequirePermissions('manage', 'member')
- *   async inviteMember(...) { ... }
- *
- * This guard reads the current spaceId from:
- *   1. Route param  → req.params.spaceId
- *   2. Request body → req.body.spaceId
- *   3. Query string → req.query.spaceId
- *
- * If no permissions are required (@RequirePermissions not applied), the guard
- * passes through automatically.
- */
 @Injectable()
 export class PermissionsGuard implements CanActivate {
   constructor(
@@ -43,7 +17,6 @@ export class PermissionsGuard implements CanActivate {
       context.getClass(),
     ]);
 
-    // No permissions required — pass through
     if (!required?.length) return true;
 
     const request = context.switchToHttp().getRequest();
@@ -53,7 +26,6 @@ export class PermissionsGuard implements CanActivate {
       throw new ForbiddenException('Authentication required to access this resource.');
     }
 
-    // Resolve spaceId from multiple possible locations
     const spaceId: string | undefined =
       request.params?.spaceId ??
       (request.params?.id && request.path.includes('/spaces/') ? request.params.id : undefined) ??
@@ -63,13 +35,11 @@ export class PermissionsGuard implements CanActivate {
       request.boardSpaceId;
 
     if (!spaceId) {
-      // Can't check space permissions without a spaceId — deny by default
       throw new BadRequestException(
         'A spaceId is required to verify permissions for this action.',
       );
     }
 
-    // Load the user's role + all granted permissions in this space
     const membership = await this.prisma.membership.findUnique({
       where: { userId_spaceId: { userId, spaceId } },
       select: {
@@ -92,20 +62,13 @@ export class PermissionsGuard implements CanActivate {
       throw new ForbiddenException('You are not a member of this space.');
     }
 
-    // Build the set of granted permission strings in the format "action:resource"
-    const granted = new Set(
-      membership.role.permissions.map(
-        (rp) => `${rp.permission.action}:${rp.permission.resource}`,
-      ),
+    const roleName = membership.role.name;
+    const dbPermissions = membership.role.permissions.map(
+      (entry) => `${entry.permission.action}:${entry.permission.resource}`,
     );
+    const granted = new Set(resolveRolePermissions(roleName, dbPermissions));
 
-    // OWNER always has all permissions — short-circuit
-    if (membership.role.name === 'OWNER') return true;
-
-    // Check every required permission
-    const missing = required.filter(([action, resource]) => {
-      return !granted.has(`${action}:${resource}`);
-    });
+    const missing = required.filter(([action, resource]) => !granted.has(`${action}:${resource}`));
 
     if (missing.length > 0) {
       const missingStr = missing.map(([a, r]) => `${a}:${r}`).join(', ');

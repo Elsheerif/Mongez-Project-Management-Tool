@@ -21,7 +21,19 @@ import { CreateSpaceDto } from './dto/create-space.dto';
 import { UpdateSpaceDto } from './dto/update-space.dto';
 import { CreateDepartmentDto, UpdateDepartmentDto } from './dto/department.dto';
 import { InviteMemberDto, UpdateMemberRoleDto } from './dto/membership.dto';
+import { TransferOwnershipDto } from './dto/transfer-ownership.dto';
 import { paginate } from '../../shared/dto/pagination.dto';
+import {
+  assertDepartmentAccess,
+  isHeadRole,
+  isSpaceWideRole,
+} from '../../common/utils/department-scope.util';
+import { resolveRolePermissions } from '../../common/permissions/role-permissions.registry';
+import {
+  assertCanChangeMemberRole,
+  assertCanInviteWithRole,
+} from '../../common/permissions/role-change.policy';
+import { SpaceAccessService } from '../../common/services/space-access.service';
 
 @Injectable()
 export class SpacesService {
@@ -39,6 +51,7 @@ export class SpacesService {
     @InjectQueue(QUEUE_NAMES.WORKSPACE_EXPORT) private readonly workspaceExportQueue: Queue,
     @InjectQueue(QUEUE_NAMES.EMAILS) private readonly emailsQueue: Queue,
     private readonly traceContext: TraceContextService,
+    private readonly spaceAccess: SpaceAccessService,
   ) {}
 
   // ─── Spaces ────────────────────────────────────────────────
@@ -119,15 +132,39 @@ export class SpacesService {
   await this.cache.invalidateEntity(this.CACHE_PREFIX, id);
 }
 
-  async getStats(spaceId: string) {
-    return this.spaceRepo.getStats(spaceId);
+  async getStats(spaceId: string, userId?: string) {
+    let departmentId: string | undefined;
+
+    if (userId) {
+      departmentId = await this.spaceAccess.resolveAnalyticsDepartmentScope(userId, spaceId);
+    }
+
+    return this.spaceRepo.getStats(spaceId, departmentId);
   }
 
 
   // ─── Departments ───────────────────────────────────────────
 
-  async getDepartments(spaceId: string) {
-    return this.deptRepo.findBySpace(spaceId);
+  async getDepartments(spaceId: string, userId?: string) {
+    const departments = await this.deptRepo.findBySpace(spaceId);
+
+    if (!userId) {
+      return departments;
+    }
+
+    const membership = await this.prisma.membership.findUnique({
+      where: { userId_spaceId: { userId, spaceId } },
+      select: {
+        departmentId: true,
+        role: { select: { name: true } },
+      },
+    });
+
+    if (!membership || !isHeadRole(membership.role.name) || !membership.departmentId) {
+      return departments;
+    }
+
+    return departments.filter((department) => department.id === membership.departmentId);
   }
 
   async createDepartment(spaceId: string, dto: CreateDepartmentDto) {
@@ -139,15 +176,31 @@ export class SpacesService {
   // }
 
   
-  async updateDepartment(id: string, dto: UpdateDepartmentDto) {
-  const department = await this.deptRepo.findById(id);
+  async updateDepartment(id: string, dto: UpdateDepartmentDto, userId?: string) {
+    const department = await this.deptRepo.findById(id);
 
-  if (!department) {
-    throw new NotFoundException('Department not found');
+    if (!department) {
+      throw new NotFoundException('Department not found');
+    }
+
+    if (userId) {
+      const membership = await this.prisma.membership.findUnique({
+        where: { userId_spaceId: { userId, spaceId: department.spaceId } },
+        select: {
+          departmentId: true,
+          role: { select: { name: true } },
+        },
+      });
+
+      if (!membership) {
+        throw new ForbiddenException('You are not a member of this space.');
+      }
+
+      assertDepartmentAccess(membership.role.name, membership.departmentId, id);
+    }
+
+    return this.deptRepo.update(id, dto);
   }
-
-  return this.deptRepo.update(id, dto);
-}
 
   async deleteDepartment(id: string) {
     return this.deptRepo.delete(id); // throws if boards exist
@@ -155,8 +208,99 @@ export class SpacesService {
 
   // ─── Members ───────────────────────────────────────────────
 
-  async getMembers(spaceId: string) {
-    return this.memberRepo.findBySpace(spaceId);
+  async getMembers(spaceId: string, userId?: string) {
+    const members = await this.memberRepo.findBySpace(spaceId);
+
+    if (!userId) {
+      return members;
+    }
+
+    const membership = await this.prisma.membership.findUnique({
+      where: { userId_spaceId: { userId, spaceId } },
+      select: {
+        departmentId: true,
+        role: { select: { name: true } },
+      },
+    });
+
+    if (!membership || !isHeadRole(membership.role.name) || !membership.departmentId) {
+      return members;
+    }
+
+    return members.filter((member) => member.departmentId === membership.departmentId);
+  }
+
+  async getMyCapabilities(spaceId: string, userId: string) {
+    const membership = await this.prisma.membership.findUnique({
+      where: { userId_spaceId: { userId, spaceId } },
+      select: {
+        departmentId: true,
+        role: {
+          select: {
+            name: true,
+            permissions: {
+              select: {
+                permission: {
+                  select: { action: true, resource: true },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!membership) {
+      throw new NotFoundException('You are not a member of this space.');
+    }
+
+    const role = membership.role.name.toUpperCase();
+    const dbPermissions = membership.role.permissions.map(
+      (entry) => `${entry.permission.action}:${entry.permission.resource}`,
+    );
+
+    const permissions = resolveRolePermissions(role, dbPermissions);
+    const has = (action: string, resource: string) =>
+      role === 'OWNER' || permissions.includes(`${action}:${resource}`);
+
+    const isHead = role === 'HEAD';
+    const scopedDepartmentId = membership.departmentId;
+    const canManageBoards =
+      has('manage', 'board') || has('create', 'board') || has('delete', 'board');
+    const canManageDepartmentStructure =
+      isHead && Boolean(scopedDepartmentId)
+        ? has('create', 'board') || has('update', 'board') || has('delete', 'board')
+        : canManageBoards;
+
+    return {
+      role,
+      departmentId: membership.departmentId,
+      permissions,
+      flags: {
+        isOwner: role === 'OWNER',
+        isAdmin: role === 'ADMIN' || role === 'OWNER',
+        isHead,
+        isViewer: role === 'VIEWER',
+        scopedDepartmentId,
+        canManageMembers: has('manage', 'member'),
+        canManageDepartmentMembers: isHead ? has('manage', 'member') : has('manage', 'member'),
+        canDeleteSpace: has('delete', 'space'),
+        canUpdateSpace: has('update', 'space') || has('manage', 'space'),
+        canManageBilling: role === 'OWNER' || role === 'ADMIN',
+        canManageIntegrations: role === 'OWNER' || role === 'ADMIN',
+        canReadAudit: has('read', 'audit'),
+        canManageWorkflows: has('manage', 'workflow'),
+        canCreateTask: has('create', 'task'),
+        canUpdateTask: has('update', 'task'),
+        canDeleteTask: has('delete', 'task'),
+        canManageBoards,
+        canManageDepartmentStructure,
+        canCreateDepartment: !isHead && canManageBoards,
+        canDeleteDepartment: !isHead && (has('delete', 'board') || has('manage', 'board')),
+        canExportWorkspace: role === 'OWNER' || role === 'ADMIN',
+        canAccessTrash: canManageBoards || (isHead && Boolean(scopedDepartmentId)),
+      },
+    };
   }
 
   // async changeRole(spaceId: string, targetUserId: string, dto: UpdateMemberRoleDto, requesterId: string) {
@@ -169,41 +313,71 @@ export class SpacesService {
   // }
 
   async changeRole(
-  spaceId: string,
-  targetUserId: string,
-  dto: UpdateMemberRoleDto,
-) {
-  const membership = await this.prisma.membership.findFirst({
-    where: {
-      userId: targetUserId,
-      spaceId,
-    },
-    include: {
-      role: {
-        select: {
-          name: true,
+    spaceId: string,
+    targetUserId: string,
+    dto: UpdateMemberRoleDto,
+    requesterId?: string,
+  ) {
+    const membership = await this.prisma.membership.findFirst({
+      where: {
+        userId: targetUserId,
+        spaceId,
+      },
+      include: {
+        role: {
+          select: {
+            name: true,
+          },
         },
       },
-    },
-  });
+    });
 
-  if (!membership) {
-    throw new NotFoundException('Membership not found');
-  }
+    if (!membership) {
+      throw new NotFoundException('Membership not found');
+    }
 
-  // Company owner cannot be demoted or have their role changed
-  if (membership.role.name === 'OWNER') {
-    throw new ForbiddenException(
-      'The owner role cannot be changed.',
+    if (membership.role.name === 'OWNER') {
+      throw new ForbiddenException('The owner role cannot be changed.');
+    }
+
+    const nextRole = dto.role.toUpperCase();
+
+    let nextDepartmentId: string | null | undefined;
+    if (nextRole === 'HEAD') {
+      nextDepartmentId = dto.departmentId;
+    } else if (membership.role.name === 'HEAD') {
+      nextDepartmentId = null;
+    } else if (dto.departmentId !== undefined) {
+      nextDepartmentId = dto.departmentId;
+    }
+
+    if (requesterId) {
+      const requester = await this.prisma.membership.findFirst({
+        where: { userId: requesterId, spaceId },
+        include: { role: { select: { name: true } } },
+      });
+
+      if (!requester) {
+        throw new NotFoundException('Requester membership not found');
+      }
+
+      assertCanChangeMemberRole({
+        requesterRole: requester.role.name,
+        requesterDepartmentId: requester.departmentId,
+        targetRole: membership.role.name,
+        targetDepartmentId: membership.departmentId,
+        nextRole,
+        nextDepartmentId,
+      });
+    }
+
+    return this.memberRepo.changeRole(
+      targetUserId,
+      spaceId,
+      nextRole,
+      nextDepartmentId,
     );
   }
-
-  return this.memberRepo.changeRole(
-    targetUserId,
-    spaceId,
-    dto.role,
-  );
-}
 
   // async removeMember(spaceId: string, targetUserId: string, requesterId: string) {
   //   if (targetUserId === requesterId) {
@@ -250,6 +424,21 @@ export class SpacesService {
     throw new ForbiddenException('Admins can only remove regular members');
   }
 
+  // Step 6b: HEAD can only remove members in their department
+  if (isHeadRole(requester.role.name)) {
+    if (!requester.departmentId) {
+      throw new ForbiddenException('Department head must be assigned to a department.');
+    }
+
+    if (target.departmentId !== requester.departmentId) {
+      throw new ForbiddenException('You can only remove members in your department.');
+    }
+
+    if (['ADMIN', 'OWNER', 'HEAD'].includes(target.role.name)) {
+      throw new ForbiddenException('Department heads can only remove members or viewers.');
+    }
+  }
+
   // Step 7: pass target membership directly to repo to avoid double DB call
   return this.memberRepo.removeWithMembership(target, spaceId);
 }
@@ -262,68 +451,135 @@ export class SpacesService {
 
   // ─── Invitations ───────────────────────────────────────────
 
-  async getPendingInvitations(spaceId: string) {
-    return this.invitationRepo.findPendingBySpace(spaceId);
-  }
+  async getPendingInvitations(spaceId: string, userId?: string) {
+    const invitations = await this.invitationRepo.findPendingBySpace(spaceId);
 
-  async inviteMember(spaceId: string, dto: InviteMemberDto) {
-  const email = dto.email.trim().toLowerCase();
-  const role = (dto.role ?? 'MEMBER').toUpperCase();
+    if (!userId) {
+      return invitations;
+    }
 
-  const allowedRoles = ['OWNER', 'ADMIN', 'MEMBER'];
-  if (!allowedRoles.includes(role)) {
-    throw new ForbiddenException('Invalid role');
-  }
+    const membership = await this.prisma.membership.findUnique({
+      where: { userId_spaceId: { userId, spaceId } },
+      select: {
+        departmentId: true,
+        role: { select: { name: true } },
+      },
+    });
 
-  // Check if user is already a member
-  const existingMember = await this.prisma.user.findFirst({
-    where: {
-      email,
-      memberships: { some: { spaceId } },
-    },
-  });
+    if (!membership || !isHeadRole(membership.role.name) || !membership.departmentId) {
+      return invitations;
+    }
 
-  if (existingMember) {
-    throw new ConflictException(
-      'This user is already a member of the space',
+    return invitations.filter(
+      (invitation) => invitation.departmentId === membership.departmentId,
     );
   }
 
-  // Check if there's already a pending invitation
-  const pending = await this.prisma.invitation.findFirst({
-    where: {
-      email,
-      spaceId,
-      accepted: false,
-      expiresAt: { gt: new Date() },
-    },
-  });
+  async inviteMember(spaceId: string, dto: InviteMemberDto, requesterId?: string) {
+    const email = dto.email.trim().toLowerCase();
+    const role = (dto.role ?? 'MEMBER').toUpperCase();
+    let departmentId = dto.departmentId;
 
-  if (pending) {
-    throw new ConflictException(
-      'A pending invitation already exists for this email',
-    );
+    const requester = requesterId
+      ? await this.prisma.membership.findFirst({
+          where: { userId: requesterId, spaceId },
+          include: { role: { select: { name: true } } },
+        })
+      : null;
+
+    const requesterRole = requester?.role.name?.toUpperCase();
+
+    if (!requesterRole) {
+      throw new ForbiddenException('You must be a workspace member to invite others.');
+    }
+
+    assertCanInviteWithRole(requesterRole, role);
+
+    if (isHeadRole(requesterRole)) {
+      if (!requester?.departmentId) {
+        throw new ForbiddenException('Department head must be assigned to a department.');
+      }
+
+      departmentId = requester.departmentId;
+    } else if (role === 'HEAD' && !departmentId) {
+      throw new ForbiddenException('A department is required when inviting a department head.');
+    }
+
+    if (departmentId) {
+      const department = await this.prisma.department.findFirst({
+        where: { id: departmentId, spaceId },
+        select: { id: true },
+      });
+
+      if (!department) {
+        throw new NotFoundException('Department not found in this workspace.');
+      }
+
+      if (requesterRole === 'HEAD' && departmentId !== requester?.departmentId) {
+        throw new ForbiddenException('You can only invite members to your department.');
+      }
+    }
+
+    // Check if user is already a member
+    const existingMember = await this.prisma.user.findFirst({
+      where: {
+        email,
+        memberships: { some: { spaceId } },
+      },
+    });
+
+    if (existingMember) {
+      throw new ConflictException('This user is already a member of the space');
+    }
+
+    const pending = await this.prisma.invitation.findFirst({
+      where: {
+        email,
+        spaceId,
+        accepted: false,
+        expiresAt: { gt: new Date() },
+      },
+    });
+
+    if (pending) {
+      throw new ConflictException('A pending invitation already exists for this email');
+    }
+
+    const invitation = await this.invitationRepo.create(spaceId, email, role, departmentId);
+
+    await this.emailsQueue.add(JOB_NAMES.SEND_EMAIL, {
+      type: 'invitation',
+      payload: {
+        to: email,
+        token: invitation.token,
+        spaceId,
+      },
+    });
+
+    return invitation;
   }
 
-  const invitation = await this.invitationRepo.create(
-    spaceId,
-    email,
-    role,
-  );
+  async cancelInvitation(inviteId: string, requesterId?: string, spaceId?: string) {
+    if (requesterId && spaceId) {
+      const [requester, invitation] = await Promise.all([
+        this.prisma.membership.findFirst({
+          where: { userId: requesterId, spaceId },
+          include: { role: { select: { name: true } } },
+        }),
+        this.prisma.invitation.findUnique({ where: { id: inviteId } }),
+      ]);
 
-  await this.emailsQueue.add(JOB_NAMES.SEND_EMAIL, {
-    type: 'invitation',
-    payload: {
-      to: email,
-      token: invitation.token,
-      spaceId,
-    },
-  });
+      if (!invitation) {
+        throw new NotFoundException('Invitation not found');
+      }
 
-  return invitation;
-}
+      if (isHeadRole(requester?.role.name)) {
+        if (!requester?.departmentId || invitation.departmentId !== requester.departmentId) {
+          throw new ForbiddenException('You can only cancel invitations for your department.');
+        }
+      }
+    }
 
-  async cancelInvitation(inviteId: string) {
     return this.invitationRepo.delete(inviteId);
   }
 
@@ -343,6 +599,7 @@ export class SpacesService {
     return {
       email: invitation.email,
       role: invitation.role,
+      departmentId: invitation.departmentId,
       expiresAt: invitation.expiresAt,
       spaceName: space?.name || 'Mongez Workspace',
     };
@@ -371,7 +628,12 @@ export class SpacesService {
       });
 
       await tx.membership.create({
-        data: { userId, spaceId: invitation.spaceId, roleId: role.id },
+        data: {
+          userId,
+          spaceId: invitation.spaceId,
+          roleId: role.id,
+          departmentId: invitation.departmentId,
+        },
       });
 
       await tx.invitation.update({ where: { token }, data: { accepted: true } });
@@ -383,6 +645,15 @@ export class SpacesService {
   }
 
   async requestExport(spaceId: string, userId: string) {
+    const membership = await this.prisma.membership.findUnique({
+      where: { userId_spaceId: { userId, spaceId } },
+      include: { role: { select: { name: true } } },
+    });
+
+    if (!membership || !['OWNER', 'ADMIN'].includes(membership.role.name)) {
+      throw new ForbiddenException('Only workspace owners and admins can export workspace data.');
+    }
+
     const space = await this.prisma.space.findUnique({ where: { id: spaceId } });
     if (!space) throw new NotFoundException('Space not found');
 
@@ -391,7 +662,75 @@ export class SpacesService {
       userId,
       correlationId: this.traceContext.correlationId,
     });
-    return { message: 'Workspace export started in the background. You will receive a notification when it is complete.' };
+    return {
+      message: 'Workspace export started in the background. You will receive a notification when it is complete.',
+    };
+  }
+
+  async transferOwnership(spaceId: string, ownerUserId: string, dto: TransferOwnershipDto) {
+    if (ownerUserId === dto.targetUserId) {
+      throw new ForbiddenException('You cannot transfer ownership to yourself.');
+    }
+
+    const [ownerMembership, targetMembership] = await Promise.all([
+      this.prisma.membership.findUnique({
+        where: { userId_spaceId: { userId: ownerUserId, spaceId } },
+        include: { role: { select: { name: true } } },
+      }),
+      this.prisma.membership.findUnique({
+        where: { userId_spaceId: { userId: dto.targetUserId, spaceId } },
+        include: {
+          role: { select: { name: true } },
+          user: { select: { name: true, email: true } },
+        },
+      }),
+    ]);
+
+    if (!ownerMembership || ownerMembership.role.name !== 'OWNER') {
+      throw new ForbiddenException('Only the workspace owner can transfer ownership.');
+    }
+
+    if (!targetMembership) {
+      throw new NotFoundException('Target member not found in this workspace.');
+    }
+
+    if (targetMembership.role.name === 'OWNER') {
+      throw new ConflictException('This member is already the workspace owner.');
+    }
+
+    const [ownerRole, adminRole] = await Promise.all([
+      this.prisma.role.findUnique({ where: { name: 'OWNER' } }),
+      this.prisma.role.findUnique({ where: { name: 'ADMIN' } }),
+    ]);
+
+    if (!ownerRole || !adminRole) {
+      throw new NotFoundException('Required roles are not configured.');
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.membership.update({
+        where: { userId_spaceId: { userId: dto.targetUserId, spaceId } },
+        data: { roleId: ownerRole.id, departmentId: null },
+      }),
+      this.prisma.membership.update({
+        where: { userId_spaceId: { userId: ownerUserId, spaceId } },
+        data: { roleId: adminRole.id, departmentId: null },
+      }),
+    ]);
+
+    await Promise.all([
+      this.cache.del(`membership:${ownerUserId}:${spaceId}`).catch(() => {}),
+      this.cache.del(`membership:${dto.targetUserId}:${spaceId}`).catch(() => {}),
+    ]);
+
+    return {
+      message: 'Ownership transferred successfully.',
+      newOwner: {
+        userId: dto.targetUserId,
+        name: targetMembership.user?.name,
+        email: targetMembership.user?.email,
+      },
+    };
   }
 
   private async invalidateDependentCaches(spaceId: string) {

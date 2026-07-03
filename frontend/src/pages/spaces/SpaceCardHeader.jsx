@@ -5,7 +5,17 @@ import Button from "../../components/ui/Button";
 import { useLocaleDirection } from "../../hooks/useLocaleDirection";
 import { useEffect } from "react";
 
-const SpaceCardHeader = ({ space, expanded, onToggle, onInvite, onSettings, onMore }) => {
+const SpaceCardHeader = ({
+  space,
+  expanded,
+  onToggle,
+  onInvite,
+  onSettings,
+  onMore,
+  canInvite = false,
+  canEditSettings = false,
+  canDeleteSpace = false,
+}) => {
   const { t } = useTranslation();
   const { isRTL } = useLocaleDirection();
   
@@ -39,16 +49,20 @@ const SpaceCardHeader = ({ space, expanded, onToggle, onInvite, onSettings, onMo
       </div>
 
       <div className={`flex shrink-0 items-center gap-2 ${isRTL ? "mr-4" : "ml-4"}`} onClick={(event) => event.stopPropagation()}>
+        {canInvite ? (
         <Button variant="outline" size="md" onClick={onInvite} aria-label={t("spacesPage.inviteMembersTo", { name: space.name })}>
           <i className="fa-solid fa-user-plus text-sky-500" /> <span className="hidden sm:inline">{t("spacesPage.invite")}</span>
         </Button>
+        ) : null}
 
+        {canEditSettings ? (
         <Button variant="outline" size="md" onClick={onSettings} aria-label={t("spacesPage.editSettingsFor", { name: space.name })} title={t("spacesPage.workspaceSettings")}>
           <i className="fa-solid fa-gear text-slate-500 dark:text-slate-400" />
         </Button>
+        ) : null}
 
 
-        {space.isOwner  ? (
+        {canDeleteSpace ? (
           <Button
             variant="outline"
             size="md"

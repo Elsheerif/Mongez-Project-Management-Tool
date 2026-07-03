@@ -84,32 +84,74 @@ export class AuditService {
   /**
    * Query audit logs for a space (ADMIN only). Space-scoped via entity lookups.
    */
-  async findBySpace(spaceId: string, options: { action?: string; entityType?: string; page?: number; limit?: number }) {
-    const page = options.page ?? 1;
-    const limit = Math.min(options.limit ?? 50, 200);
+  async findBySpace(
+    spaceId: string,
+    options: {
+      action?: string;
+      entityType?: string;
+      dateRange?: string;
+      search?: string;
+      page?: number;
+      limit?: number;
+      departmentId?: string;
+    },
+  ) {
+    const page = Math.max(1, options.page ?? 1);
+    const limit = Math.min(Math.max(1, options.limit ?? 10), 200);
     const skip = (page - 1) * limit;
 
-    // AuditLog has no direct spaceId; we scope by users who are members of the space.
+    const membershipWhere: { spaceId: string; departmentId?: string } = { spaceId };
+    if (options.departmentId) {
+      membershipWhere.departmentId = options.departmentId;
+    }
+
     const memberIds = (
       await this.prisma.membership.findMany({
-        where: { spaceId },
+        where: membershipWhere,
         select: { userId: true },
       })
     ).map((m) => m.userId);
 
-    const logs = await this.prisma.auditLog.findMany({
-      where: {
-        userId: { in: memberIds },
-        ...(options.action ? { action: options.action } : {}),
-        ...(options.entityType ? { entityType: options.entityType } : {}),
-      },
-      include: { user: { select: { id: true, name: true, avatarUrl: true } } },
-      orderBy: { timestamp: 'desc' },
-      skip,
-      take: limit,
-    });
+    if (!memberIds.length) {
+      return {
+        logs: [],
+        meta: {
+          total: 0,
+          page,
+          pageSize: limit,
+          totalPages: 0,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+      };
+    }
 
-    return this.redactPrivateIps(logs);
+    const where = this.buildAuditWhere({ userIds: memberIds }, options);
+
+    const [total, logs] = await this.prisma.$transaction([
+      this.prisma.auditLog.count({ where }),
+      this.prisma.auditLog.findMany({
+        where,
+        include: { user: { select: { id: true, name: true, email: true, avatarUrl: true } } },
+        orderBy: { timestamp: 'desc' },
+        skip,
+        take: limit,
+      }),
+    ]);
+
+    const totalPages = total > 0 ? Math.ceil(total / limit) : 0;
+
+    return {
+      logs: this.redactPrivateIps(logs),
+      meta: {
+        total,
+        page,
+        pageSize: limit,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
+      },
+    };
   }
 
   /**

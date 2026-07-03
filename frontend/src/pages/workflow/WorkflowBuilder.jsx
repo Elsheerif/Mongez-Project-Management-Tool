@@ -3,6 +3,7 @@ import { useOutletContext, useNavigate } from "react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import workflowService from "../../services/api/workflowService";
+import RestrictedAccessCard from "../../components/settings/RestrictedAccessCard";
 import { useAppContext } from "../AppContext";
 import { useLocaleDirection } from "../../hooks/useLocaleDirection";
 import { resolveAvatarUrl } from "../../utils/avatarUrl";
@@ -13,7 +14,8 @@ export default function WorkflowBuilder() {
   const { setPath } = useOutletContext() || {};
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { activeSpaceId, spaceMembers } = useAppContext();
+  const { activeSpaceId, spaceMembers, flags, role } = useAppContext();
+  const canManageWorkflows = Boolean(flags?.canManageWorkflows);
 
   useEffect(() => {
     setPath?.([
@@ -106,6 +108,27 @@ export default function WorkflowBuilder() {
       setFeedback(t("workflowPage.createFailed"));
     }
   };
+
+  if (!canManageWorkflows) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-slate-50 px-6 dark:bg-slate-900">
+        <div className="max-w-lg w-full">
+          <RestrictedAccessCard
+            role={role}
+            title={t("permissions.restricted.workflowTitle")}
+            description={t("permissions.restricted.workflow")}
+          />
+          <button
+            type="button"
+            onClick={() => navigate("/workflows")}
+            className="mt-4 w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-600 transition hover:border-indigo-200 hover:text-indigo-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+          >
+            {t("workflowPage.backToWorkflows")}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen overflow-hidden bg-slate-50 font-sans dark:bg-slate-900">

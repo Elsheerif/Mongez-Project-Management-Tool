@@ -3,6 +3,7 @@ import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { randomUUID } from 'crypto';
 import { StorageService } from '../../infrastructure/storage/storage.service';
 import { SpaceAccessService } from '../../common/services/space-access.service';
+import { assertDepartmentAccess, isHeadRole } from '../../common/utils/department-scope.util';
 
 @Injectable()
 export class TrashService {
@@ -45,38 +46,84 @@ export class TrashService {
     return null;
   }
 
+  private async resolveItemDepartmentId(id: string): Promise<string | null> {
+    const board = await this.prisma.board.findUnique({
+      where: { id },
+      select: { departmentId: true },
+    });
+    if (board) return board.departmentId;
+
+    const col = await this.prisma.boardColumn.findUnique({
+      where: { id },
+      select: { board: { select: { departmentId: true } } },
+    });
+    if (col) return col.board?.departmentId ?? null;
+
+    const task = await this.prisma.task.findUnique({
+      where: { id },
+      select: { board: { select: { departmentId: true } } },
+    });
+    if (task) return task.board?.departmentId ?? null;
+
+    return null;
+  }
+
   /**
    * List all soft-deleted items in a given Space.
    */
-  async listTrash(spaceId: string) {
+  async listTrash(spaceId: string, userId?: string) {
+    let scopedDepartmentId: string | undefined;
+
+    if (userId) {
+      const membership = await this.spaceAccess.getMembershipContext(userId, spaceId);
+      if (isHeadRole(membership.role) && membership.departmentId) {
+        scopedDepartmentId = membership.departmentId;
+      }
+    }
+
     const [boards, tasks, workflows] = await Promise.all([
       this.prisma.board.findMany({
         where: {
           deletedAt: { not: null },
-          department: { spaceId },
+          department: {
+            spaceId,
+            ...(scopedDepartmentId ? { id: scopedDepartmentId } : {}),
+          },
         },
         include: {
-          department: { select: { name: true } },
+          department: { select: { id: true, name: true } },
         },
         orderBy: { deletedAt: 'desc' },
       }),
       this.prisma.task.findMany({
         where: {
           deletedAt: { not: null },
-          board: { department: { spaceId } },
+          board: {
+            department: {
+              spaceId,
+              ...(scopedDepartmentId ? { id: scopedDepartmentId } : {}),
+            },
+          },
         },
         include: {
-          board: { select: { name: true } },
+          board: {
+            select: {
+              name: true,
+              department: { select: { id: true, name: true } },
+            },
+          },
         },
         orderBy: { deletedAt: 'desc' },
       }),
-      this.prisma.workflowInstance.findMany({
-        where: {
-          deletedAt: { not: null },
-          spaceId,
-        },
-        orderBy: { deletedAt: 'desc' },
-      }),
+      scopedDepartmentId
+        ? Promise.resolve([])
+        : this.prisma.workflowInstance.findMany({
+            where: {
+              deletedAt: { not: null },
+              spaceId,
+            },
+            orderBy: { deletedAt: 'desc' },
+          }),
     ]);
 
     return {
@@ -84,6 +131,7 @@ export class TrashService {
         id: b.id,
         name: b.name,
         type: 'board',
+        departmentId: b.department.id,
         departmentName: b.department.name,
         deletedAt: b.deletedAt,
         deletedById: b.deletedById,
@@ -93,6 +141,8 @@ export class TrashService {
         name: t.title,
         identifier: t.identifier,
         type: 'task',
+        departmentId: t.board.department.id,
+        departmentName: t.board.department.name,
         boardName: t.board.name,
         deletedAt: t.deletedAt,
         deletedById: t.deletedById,
@@ -205,12 +255,14 @@ export class TrashService {
    * Restore any soft-deleted item and its cascade descendants.
    */
   async restore(id: string, userId: string) {
-    // Tenant isolation: caller must be a member of the item's space.
     const spaceId = await this.resolveItemSpaceId(id);
     if (!spaceId) {
       throw new NotFoundException('Item not found in trash or cannot be restored');
     }
-    await this.spaceAccess.assertMember(userId, spaceId);
+
+    const membership = await this.spaceAccess.getMembershipContext(userId, spaceId);
+    const departmentId = await this.resolveItemDepartmentId(id);
+    assertDepartmentAccess(membership.role, membership.departmentId, departmentId);
 
     // 1. Try Board
     const board = await this.prisma.board.findUnique({

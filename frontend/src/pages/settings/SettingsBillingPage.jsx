@@ -7,6 +7,7 @@ import { useBillingQuery } from "../../hooks/useDashboardQueries";
 import { useLocaleDirection } from "../../hooks/useLocaleDirection";
 import { buildSettingsPath } from "./settingsPath";
 import { checkoutPlan } from "../../services/api/billingService";
+import RestrictedAccessCard from "../../components/settings/RestrictedAccessCard";
 
 const PLAN_PREVIEWS = [
   {
@@ -32,7 +33,7 @@ const PLAN_PREVIEWS = [
 function BillingContent({ setPath: propSetPath }) {
   const context = useOutletContext() || {};
   const setPath = propSetPath || context.setPath;
-  const { activeSpace, spaces, user } = useAppContext();
+  const { activeSpace, spaces, user, flags, role } = useAppContext();
   const { t, i18n } = useTranslation();
   const { isRTL } = useLocaleDirection();
   const [actionError, setActionError] = useState("");
@@ -106,6 +107,18 @@ function BillingContent({ setPath: propSetPath }) {
       setCheckoutTier("");
     }
   };
+
+  if (!flags?.canManageBilling) {
+    return (
+      <div className="h-full overflow-y-auto bg-slate-50 p-6 dark:bg-slate-900">
+        <RestrictedAccessCard
+          role={role}
+          title={t("permissions.restricted.billingTitle")}
+          description={t("permissions.restricted.billing")}
+        />
+      </div>
+    );
+  }
 
   if (loading) {
     return (

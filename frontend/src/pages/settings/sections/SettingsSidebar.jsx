@@ -1,7 +1,10 @@
 import { NavLink } from "react-router";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocaleDirection } from "../../../hooks/useLocaleDirection";
 import ThemeSwitch from "../../../components/common/ThemeSwitch";
+import { useAppContext } from "../../AppContext";
+import { canAccessWorkspaceNavItem } from "../../../lib/permissions";
 
 const SETTINGS_NAV = {
   personal: [
@@ -10,24 +13,31 @@ const SETTINGS_NAV = {
     { id: "security", href: "/settings/security", icon: "fa-solid fa-shield-halved", label: "Security" },
   ],
   workspace: [
-    { id: "members", href: "/settings/members", icon: "fa-solid fa-users", label: "Members & Roles" },
-    { id: "billing", href: "/settings/billing", icon: "fa-solid fa-credit-card", label: "Billing" },
-    { id: "integrations", href: "/settings/integrations", icon: "fa-solid fa-plug", label: "Integrations" },
-    { id: "reports", href: "/reports", icon: "fa-solid fa-chart-line", label: "Reports" },
-    { id: "audit", href: "/settings/audit-log", icon: "fa-solid fa-clock-rotate-left", label: "Audit Log" },
+    { id: "members", href: "/settings/members", icon: "fa-solid fa-users", requiredPermission: ["read", "member"] },
+    { id: "trash", href: "/settings/trash", icon: "fa-solid fa-trash-can", requiredFlag: "canAccessTrash" },
+    { id: "workspace-data", href: "/settings/workspace-data", icon: "fa-solid fa-file-export", requiredFlag: "canExportWorkspace" },
+    { id: "billing", href: "/settings/billing", icon: "fa-solid fa-credit-card", requiredFlag: "canManageBilling" },
+    { id: "integrations", href: "/settings/integrations", icon: "fa-solid fa-plug", requiredFlag: "canManageIntegrations" },
+    { id: "reports", href: "/reports", icon: "fa-solid fa-chart-line", requiredPermission: ["read", "analytics"] },
+    { id: "audit", href: "/settings/audit-log", icon: "fa-solid fa-clock-rotate-left", requiredFlag: "canReadAudit" },
   ],
-  
 };
 
 const SettingsSidebar = ({ activeId = "profile" }) => {
   const { t } = useTranslation();
   const { isRTL } = useLocaleDirection();
+  const { capabilities } = useAppContext();
+
+  const workspaceItems = useMemo(
+    () => SETTINGS_NAV.workspace.filter((item) => canAccessWorkspaceNavItem(item, capabilities)),
+    [capabilities],
+  );
 
   return (
-    <nav className={`settings-sidebar ${isRTL ? "text-right" : "text-left"}`} aria-label={t("settingsProfilePage.breadcrumbSettings")} dir={isRTL ? "rtl" : "ltr"}>
+    <nav className={`settings-sidebar ${isRTL ? "text-right" : "text-left"}`} aria-label={t("settingsSidebar.aria")} dir={isRTL ? "rtl" : "ltr"}>
       <div>
         <div className="settings-group-title">
-          {t("settingsProfilePage.breadcrumbSettings")}
+          {t("settingsSidebar.personal")}
         </div>
         <div className="settings-nav">
           {SETTINGS_NAV.personal.map((item) => (
@@ -36,19 +46,22 @@ const SettingsSidebar = ({ activeId = "profile" }) => {
         </div>
       </div>
 
-      <div>
-        <div className="settings-group-title">
-          {t("common.workspace")}
-          <span className="pro-badge">PRO</span>
+      {workspaceItems.length ? (
+        <div>
+          <div className="settings-group-title">
+            {t("settingsSidebar.workspace")}
+            <span className="pro-badge">{t("settingsSidebar.pro")}</span>
+          </div>
+          <div className="settings-nav">
+            {workspaceItems.map((item) => (
+              <SettingsSidebarItem key={item.id} item={item} active={activeId === item.id} />
+            ))}
+          </div>
         </div>
-        <div className="settings-nav">
-          {SETTINGS_NAV.workspace.map((item) => (
-            <SettingsSidebarItem key={item.id} item={item} active={activeId === item.id} />
-          ))}
-        </div>
-        <div className="settings-nav border-t border-slate-200 pt-4 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-200">
-          <ThemeSwitch />
-        </div>
+      ) : null}
+
+      <div className="settings-nav border-t border-slate-200 pt-4 text-sm font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-200">
+        <ThemeSwitch />
       </div>
     </nav>
   );

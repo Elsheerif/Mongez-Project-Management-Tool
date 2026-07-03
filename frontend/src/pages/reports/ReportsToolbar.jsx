@@ -7,6 +7,10 @@ import { useReportMembers } from "../../hooks/api/useAnalytics";
 import useLocaleDirection from "../../hooks/useLocaleDirection";
 import { readActiveSpaceId } from "../../utils/appStorageKeys";
 import {
+  useScopedDepartmentFilters,
+  withLockedDepartmentScope,
+} from "../../hooks/useScopedDepartmentFilters";
+import {
   buildScopeValue,
   flattenReportScopeOptions,
   parseScopeValue,
@@ -43,6 +47,8 @@ const ReportsToolbar = ({
 
   const selectedSpace =
     normalizedSpaces.find((space) => space.id === filters.spaceId) || normalizedSpaces[0] || null;
+
+  const { isScopeLocked, lockedDepartmentId } = useScopedDepartmentFilters(selectedSpace?.id);
 
   const { data: departmentsResponse = [], isLoading: departmentsLoading } = useSpaceDepartments(
     selectedSpace?.id,
@@ -111,6 +117,28 @@ const ReportsToolbar = ({
     }
   }, [filters.spaceId, normalizedSpaces, onFiltersChange]);
 
+  useEffect(() => {
+    if (!isScopeLocked || !lockedDepartmentId) {
+      return;
+    }
+
+    if (filters.departmentId === lockedDepartmentId && !filters.boardId) {
+      return;
+    }
+
+    onFiltersChange((current) =>
+      withLockedDepartmentScope(current, lockedDepartmentId, isScopeLocked),
+    );
+  }, [filters.boardId, filters.departmentId, isScopeLocked, lockedDepartmentId, onFiltersChange]);
+
+  const lockedDepartmentName = useMemo(() => {
+    if (!lockedDepartmentId) {
+      return "";
+    }
+
+    return departments.find((department) => department.id === lockedDepartmentId)?.name || "";
+  }, [departments, lockedDepartmentId]);
+
   const updateFilters = (patch) => {
     onFiltersChange((current) => ({ ...current, ...patch }));
   };
@@ -127,6 +155,10 @@ const ReportsToolbar = ({
   };
 
   const handleScopeChange = (nextScopeValue) => {
+    if (isScopeLocked) {
+      return;
+    }
+
     const parsed = parseScopeValue(nextScopeValue);
 
     if (parsed.boardId) {
@@ -192,20 +224,29 @@ const ReportsToolbar = ({
               }
             />
 
-            <FilterDropdown
-              id="reports-scope-select"
-              label={t("reportsPage.hierarchyFilterLabel")}
-              value={scopeValue}
-              onChange={handleScopeChange}
-              groups={scopeMenu.groups}
-              disabled={!selectedSpace?.id || departmentsLoading}
-              loading={departmentsLoading}
-              placeholder={t("reportsPage.hierarchyFilterLabel")}
-              searchable
-              menuWidth={380}
-              searchPlaceholder={t("reportsPage.searchScope")}
-              emptyLabel={t("reportsPage.scopeEmpty")}
-            />
+            <div className="flex min-w-[200px] flex-col gap-1">
+              <FilterDropdown
+                id="reports-scope-select"
+                label={t("reportsPage.hierarchyFilterLabel")}
+                value={scopeValue}
+                onChange={handleScopeChange}
+                groups={scopeMenu.groups}
+                disabled={!selectedSpace?.id || departmentsLoading || isScopeLocked}
+                loading={departmentsLoading}
+                placeholder={t("reportsPage.hierarchyFilterLabel")}
+                searchable
+                menuWidth={380}
+                searchPlaceholder={t("reportsPage.searchScope")}
+                emptyLabel={t("reportsPage.scopeEmpty")}
+              />
+              {isScopeLocked ? (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {t("reportsPage.scopeLockedHint", {
+                    department: lockedDepartmentName || t("permissions.departmentScope.fallback"),
+                  })}
+                </p>
+              ) : null}
+            </div>
 
             <FilterDropdown
               id="reports-member-select"

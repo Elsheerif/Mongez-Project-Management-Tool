@@ -3,7 +3,7 @@ import { NavLink } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useLocaleDirection } from "../../hooks/useLocaleDirection";
 import BrandLogo from "../branding/BrandLogo";
-import Badge from "../ui/Badge";
+import RoleBadge from "../ui/RoleBadge";
 import NavItem from "./NavItem";
 import NavSection from "./NavSection";
 import ToggleLanguage from "./ToggleLanguage";
@@ -168,9 +168,7 @@ const Sidebar = ({ onCloseMobile, setLanguage, language }) => {
           </span>
           <span className="min-w-0 flex-1 truncate">{activeSpace?.name || t("manage spaces")}</span>
           {activeSpace?.role ? (
-            <Badge variant="neutral" className={isRTL ? "mr-auto" : "ml-auto"}>
-              {activeSpace.role}
-            </Badge>
+            <RoleBadge role={activeSpace.role} className={isRTL ? "mr-auto" : "ml-auto"} />
           ) : null}
         </NavLink>
 

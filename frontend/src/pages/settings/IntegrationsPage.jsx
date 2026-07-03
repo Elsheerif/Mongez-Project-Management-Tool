@@ -12,6 +12,7 @@ import {
 import { setupWhatsApp } from "../../services/api/integrationsService";
 import TelegramOnboardingWizard from "./TelegramOnboardingWizard";
 import { buildSettingsPath } from "./settingsPath";
+import RestrictedAccessCard from "../../components/settings/RestrictedAccessCard";
 
 const SUPPORTED_PROVIDERS = [
   {
@@ -278,7 +279,7 @@ function ProviderAction({
 }
 
 export default function IntegrationsPage({ setPath }) {
-  const { activeSpace, activeSpaceId } = useAppContext();
+  const { activeSpace, activeSpaceId, flags, role } = useAppContext();
   const { t } = useTranslation();
   const { isRTL } = useLocaleDirection();
   const initialQueryState = useMemo(() => consumeIntegrationQueryState(), []);
@@ -361,6 +362,18 @@ export default function IntegrationsPage({ setPath }) {
       void statusesQuery.refetch();
     }
   }, [initialQueryState.connectedGoogle, statusesQuery]);
+
+  if (!flags?.canManageIntegrations) {
+    return (
+      <div className="h-full overflow-y-auto bg-slate-50 p-6 dark:bg-slate-900">
+        <RestrictedAccessCard
+          role={role}
+          title={t("permissions.restricted.integrationsTitle")}
+          description={t("permissions.restricted.integrations")}
+        />
+      </div>
+    );
+  }
 
   const queryError = statusesQuery.isError ? statusesQuery.error?.message || t("integrations.errors.loadFailed") : "";
   const displayError = error || queryError;

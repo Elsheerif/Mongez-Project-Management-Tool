@@ -11,6 +11,8 @@ import { ReportDto } from './dto/report.dto';
 import { FeedbackDto } from './dto/feedback.dto';
 import { ApprovalActionDto } from './dto/approval-action.dto';
 import { Observable } from 'rxjs';
+import { SpaceAccessService } from '../../common/services/space-access.service';
+import { buildDepartmentBoardWhere, resolveAnalyticsScope } from '../analytics/analytics-scope.util';
 
 @Injectable()
 export class AIService {
@@ -23,6 +25,7 @@ export class AIService {
     private readonly cache: CacheService,
     private readonly prisma: PrismaService,
     private readonly chatSessionRepo: AIChatSessionRepository,
+    private readonly spaceAccess: SpaceAccessService,
   ) {}
 
   async checkSpaceMembership(userId: string, spaceId: string): Promise<void> {
@@ -67,11 +70,14 @@ export class AIService {
     boards: { id: string; name: string }[];
   }> {
     await this.checkSpaceMembership(userId, spaceId);
+    const departmentId = await this.spaceAccess.resolveAnalyticsDepartmentScope(userId, spaceId);
+    const scope = resolveAnalyticsScope(spaceId, departmentId);
+    const boardWhere = buildDepartmentBoardWhere(scope);
 
     const [tasks, boards] = await Promise.all([
       this.prisma.task.findMany({
         where: {
-          board: { department: { spaceId } },
+          board: boardWhere,
           isArchived: false,
           deletedAt: null,
         },
@@ -81,7 +87,7 @@ export class AIService {
       }),
       this.prisma.board.findMany({
         where: {
-          department: { spaceId },
+          ...boardWhere,
           isArchived: false,
           deletedAt: null,
         },
@@ -94,6 +100,9 @@ export class AIService {
 
   async getDashboard(spaceId: string, userId: string) {
     await this.checkSpaceMembership(userId, spaceId);
+    const departmentId = await this.spaceAccess.resolveAnalyticsDepartmentScope(userId, spaceId);
+    const scope = resolveAnalyticsScope(spaceId, departmentId);
+    const boardWhere = buildDepartmentBoardWhere(scope);
 
     const now = new Date();
     const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 3600 * 1000);
@@ -104,7 +113,7 @@ export class AIService {
     // Query done tasks completed in the last 30 days
     const completedTasks = await this.prisma.task.findMany({
       where: {
-        board: { department: { spaceId } },
+        board: boardWhere,
         isArchived: false,
         status: 'DONE',
         updatedAt: { gte: thirtyDaysAgo },
@@ -133,7 +142,7 @@ export class AIService {
     // Tasks: open, overdue, blocked
     const openTasks = await this.prisma.task.findMany({
       where: {
-        board: { department: { spaceId } },
+        board: boardWhere,
         isArchived: false,
         NOT: { status: { in: ['DONE', 'CANCELLED'] } },
       },
@@ -212,7 +221,7 @@ export class AIService {
     // High risk projects (boards with blocked or overdue tasks)
     const highRiskBoards = await this.prisma.board.findMany({
       where: {
-        department: { spaceId },
+        ...boardWhere,
         isArchived: false,
         tasks: {
           some: {

@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import FilterDropdown from "../../../components/reports/FilterDropdown";
 import { useSpaces, useSpaceDepartments } from "../../../hooks/api/useSpaces";
+import { useScopedDepartmentFilters } from "../../../hooks/useScopedDepartmentFilters";
 import {
   buildScopeValue,
   flattenReportScopeOptions,
@@ -33,6 +34,8 @@ export default function CalendarFiltersPanel({
 
   const selectedSpace =
     normalizedSpaces.find((space) => space.id === draftFilters.spaceId) || normalizedSpaces[0] || null;
+
+  const { isScopeLocked, lockedDepartmentId } = useScopedDepartmentFilters(selectedSpace?.id);
 
   const { data: departmentsResponse = [], isLoading: departmentsLoading } = useSpaceDepartments(
     selectedSpace?.id,
@@ -69,6 +72,14 @@ export default function CalendarFiltersPanel({
     [normalizedSpaces],
   );
 
+  const lockedDepartmentName = useMemo(() => {
+    if (!lockedDepartmentId) {
+      return "";
+    }
+
+    return departments.find((department) => department.id === lockedDepartmentId)?.name || "";
+  }, [departments, lockedDepartmentId]);
+
   const handleSpaceChange = (spaceId) => {
     const space = normalizedSpaces.find((item) => item.id === spaceId);
     onScopeFiltersChange({
@@ -79,6 +90,10 @@ export default function CalendarFiltersPanel({
   };
 
   const handleScopeChange = (nextScopeValue) => {
+    if (isScopeLocked) {
+      return;
+    }
+
     const parsed = parseScopeValue(nextScopeValue);
 
     if (parsed.boardId) {
@@ -119,20 +134,29 @@ export default function CalendarFiltersPanel({
             }
           />
 
-          <FilterDropdown
-            id="calendar-scope-select"
-            label={t("reportsPage.hierarchyFilterLabel")}
-            value={scopeValue}
-            onChange={handleScopeChange}
-            groups={scopeMenu.groups}
-            disabled={!selectedSpace?.id || departmentsLoading}
-            loading={departmentsLoading}
-            placeholder={t("reportsPage.hierarchyFilterLabel")}
-            searchable
-            menuWidth={380}
-            searchPlaceholder={t("reportsPage.searchScope")}
-            emptyLabel={t("reportsPage.scopeEmpty")}
-          />
+          <div className="flex min-w-[200px] flex-col gap-1">
+            <FilterDropdown
+              id="calendar-scope-select"
+              label={t("reportsPage.hierarchyFilterLabel")}
+              value={scopeValue}
+              onChange={handleScopeChange}
+              groups={scopeMenu.groups}
+              disabled={!selectedSpace?.id || departmentsLoading || isScopeLocked}
+              loading={departmentsLoading}
+              placeholder={t("reportsPage.hierarchyFilterLabel")}
+              searchable
+              menuWidth={380}
+              searchPlaceholder={t("reportsPage.searchScope")}
+              emptyLabel={t("reportsPage.scopeEmpty")}
+            />
+            {isScopeLocked ? (
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {t("reportsPage.scopeLockedHint", {
+                  department: lockedDepartmentName || t("permissions.departmentScope.fallback"),
+                })}
+              </p>
+            ) : null}
+          </div>
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">

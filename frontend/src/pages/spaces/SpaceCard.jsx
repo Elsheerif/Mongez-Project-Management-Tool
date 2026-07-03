@@ -3,6 +3,14 @@ import { useTranslation } from "react-i18next";
 import SpaceCardHeader from "./SpaceCardHeader";
 import DepartmentRow from "./DepartmentRow";
 import { useCreateDepartment, useSpaceDepartments } from "../../hooks/api/useSpaces";
+import { useSpacePermissionHelpers } from "../../hooks/useSpaceCapabilities";
+import {
+  canCreateWorkspaceDepartment,
+  canDeleteWorkspaceDepartment,
+  canEditWorkspaceSettings,
+  canInviteWorkspaceMembers,
+  canManageDepartmentStructure,
+} from "../../lib/workspaceAccess";
 import CreateDepartmentCard from "./CreateDepartmentCard";
 import { useToast } from "../../context/ToastContext";
 import CreateDepartmentModal from "./CreateDepartmentModal";
@@ -17,9 +25,22 @@ const SpaceCard = ({ space, onEdit, onDelete, onInvite }) => {
   const createDepartment = useCreateDepartment();
   const toast = useToast();
   const { data: departments, isLoading, error } = useSpaceDepartments(space.id);
+  const { flags, capabilities } = useSpacePermissionHelpers(space.id);
+
+  const canCreateDepartment = canCreateWorkspaceDepartment(flags);
+  const canEditSettings = canEditWorkspaceSettings(flags);
+  const canInvite = canInviteWorkspaceMembers(flags);
+  const canDeleteSpace = Boolean(flags?.canDeleteSpace || space.isOwner);
 
   const rawDepartmentsList = Array.isArray(departments) ? departments : departments?.departments || [];
-  const normalizedDepartments = rawDepartmentsList.map((department) => ({
+  const visibleDepartments = rawDepartmentsList.filter((department) => {
+    if (!flags?.isHead || !capabilities?.departmentId) {
+      return true;
+    }
+
+    return department.id === capabilities.departmentId;
+  });
+  const normalizedDepartments = visibleDepartments.map((department) => ({
     ...department,
     color: department.color || "#6366f1",
     initials:
@@ -57,6 +78,9 @@ const SpaceCard = ({ space, onEdit, onDelete, onInvite }) => {
           onInvite={() => onInvite(space.id)}
           onSettings={() => onEdit(space)}
           onMore={() => onDelete(space.id)}
+          canInvite={canInvite}
+          canEditSettings={canEditSettings}
+          canDeleteSpace={canDeleteSpace}
         />
 
         <div className={`overflow-hidden transition-all duration-300 ${expanded ? "max-h-[2000px] opacity-100" : "max-h-0 opacity-0"}`} aria-hidden={!expanded}>
@@ -75,7 +99,13 @@ const SpaceCard = ({ space, onEdit, onDelete, onInvite }) => {
               </div>
             ) : normalizedDepartments.length > 0 ? (
               normalizedDepartments.map((department) => (
-                <DepartmentRow key={department.id} dept={department} />
+                <DepartmentRow
+                  key={department.id}
+                  dept={{ ...department, spaceName: space.name }}
+                  spaceId={space.id}
+                  canManageStructure={canManageDepartmentStructure(flags, department.id, capabilities)}
+                  canDeleteDepartment={canDeleteWorkspaceDepartment(flags)}
+                />
               ))
             ) : (
               <p className={`py-3 text-xs text-slate-400 dark:text-slate-500 ${isRTL ? "pr-2" : "pl-2"}`}>
@@ -83,7 +113,9 @@ const SpaceCard = ({ space, onEdit, onDelete, onInvite }) => {
               </p>
             )}
 
+            {canCreateDepartment ? (
             <CreateDepartmentCard onClick={() => setShowCreateDepModal(true)} />
+            ) : null}
           </div>
         </div>
       </article>

@@ -44,17 +44,18 @@ export class BoardsService {
   }
 
   async getByDepartment(departmentId: string, page: number, limit: number, userId?: string) {
-    // Tenant isolation: resolve the department's space and verify membership.
-    if (userId) {
-      const dept = await this.prisma.department.findUnique({
-        where: { id: departmentId },
-        select: { spaceId: true },
-      });
-      if (!dept) {
-        throw new NotFoundException('Department not found');
-      }
-      await this.spaceAccess.assertMember(userId, dept.spaceId);
+    const dept = await this.prisma.department.findUnique({
+      where: { id: departmentId },
+      select: { spaceId: true },
+    });
+    if (!dept) {
+      throw new NotFoundException('Department not found');
     }
+
+    if (userId) {
+      await this.spaceAccess.assertDepartmentAccess(userId, dept.spaceId, departmentId);
+    }
+
     const { data, total } = await this.boardRepo.findByDepartment(departmentId, page, limit);
     return paginate(data, total, page, limit);
   }

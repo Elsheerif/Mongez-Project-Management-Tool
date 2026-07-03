@@ -6,6 +6,10 @@ import PageSkeleton from "./components/loading/PageSkeleton";
 import PremiumSpinner from "./components/loading/PremiumSpinner";
 import { useAuthSessionQuery } from "./hooks/useAuthQueries";
 import { shouldContinueInitialOnboarding } from "./lib/onboardingStorage";
+import {
+  buildInvitationPath,
+  getPendingInvitationToken,
+} from "./lib/invitationStorage";
 import { AppProvider } from "./pages/AppContext";
 import Home from "./pages/home/Home";
 import { useTranslation } from "react-i18next";
@@ -40,6 +44,8 @@ const SettingsPage = lazy(() => import("./pages/settings/SettingsPage"));
 const NotificationsPage = lazy(() => import("./pages/notifications/NotificationsPage"));
 const SecurityPage = lazy(() => import("./pages/security/SecurityPage"));
 const SettingsAuditLogPage = lazy(() => import("./pages/settings/SettingsAuditLogPage"));
+const SettingsTrashPage = lazy(() => import("./pages/settings/SettingsTrashPage"));
+const SettingsWorkspaceDataPage = lazy(() => import("./pages/settings/SettingsWorkspaceDataPage"));
 const KanbanBoard = lazy(() => import("./pages/kanbanboard/KanbanBoard"));
 const ApprovalsPage = lazy(() => import("./pages/approvals/ApprovalsPage"));
 const WorkflowInstancesList = lazy(() => import("./pages/workflow/WorkflowInstancesList"));
@@ -52,13 +58,26 @@ function FullScreenLoader() {
   return <PremiumSpinner label={t("authUi.loadingWorkspace")} fullScreen />;
 }
 
+function getAuthenticatedEntryPath() {
+  const pendingToken = getPendingInvitationToken();
+  if (pendingToken) {
+    return buildInvitationPath(pendingToken);
+  }
+
+  if (shouldContinueInitialOnboarding()) {
+    return "/onboarding";
+  }
+
+  return "/dashboard";
+}
+
 function PublicOnlyRoute({ isAuthenticated, authReady, children }) {
   if (!authReady) {
     return <FullScreenLoader />;
   }
 
   if (isAuthenticated) {
-    return <Navigate to={shouldContinueInitialOnboarding() ? "/onboarding" : "/dashboard"} replace />;
+    return <Navigate to={getAuthenticatedEntryPath()} replace />;
   }
 
   return children;
@@ -73,6 +92,11 @@ function ProtectedShell({ isAuthenticated, authReady }) {
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace state={{ from: location }} />;
+  }
+
+  const pendingToken = getPendingInvitationToken();
+  if (pendingToken && !location.pathname.startsWith("/invitation")) {
+    return <Navigate to={buildInvitationPath(pendingToken)} replace />;
   }
 
   if (shouldContinueInitialOnboarding() && location.pathname !== "/onboarding") {
@@ -94,9 +118,9 @@ function AppContent() {
 
   useEffect(() => {
     if (isAuthenticated) {
-      const pendingToken = window.localStorage.getItem("pending_invitation_token");
+      const pendingToken = getPendingInvitationToken();
       if (pendingToken && !window.location.pathname.startsWith("/invitation")) {
-        navigate(`/invitation?token=${pendingToken}`);
+        navigate(buildInvitationPath(pendingToken));
       }
     }
   }, [isAuthenticated, navigate]);
@@ -130,7 +154,7 @@ function AppContent() {
             !authReady ? (
               <FullScreenLoader />
             ) : isAuthenticated ? (
-              <Navigate to={shouldContinueInitialOnboarding() ? "/onboarding" : "/dashboard"} replace />
+              <Navigate to={getAuthenticatedEntryPath()} replace />
             ) : (
               <LandingPage />
             )
@@ -196,6 +220,8 @@ function AppContent() {
                 <Route path="security" element={<SecurityPage setPath={setPath} />} />
                 <Route path="audit-log" element={<SettingsAuditLogPage setPath={setPath} />} />
                 <Route path="members" element={<SettingsMembersPage setPath={setPath} />} />
+                <Route path="trash" element={<SettingsTrashPage setPath={setPath} />} />
+                <Route path="workspace-data" element={<SettingsWorkspaceDataPage setPath={setPath} />} />
                 <Route path="billing" element={<SettingsBillingPage setPath={setPath} />} />
                 <Route path="integrations" element={<IntegrationsPage setPath={setPath} />} />
               </Route>
@@ -207,13 +233,7 @@ function AppContent() {
           path="*"
           element={
             <Navigate
-              to={
-                isAuthenticated
-                  ? shouldContinueInitialOnboarding()
-                    ? "/onboarding"
-                    : "/dashboard"
-                  : "/"
-              }
+              to={isAuthenticated ? getAuthenticatedEntryPath() : "/"}
               replace
             />
           }

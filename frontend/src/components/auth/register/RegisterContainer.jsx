@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { useSearchParams } from "react-router";
+import { useTranslation } from "react-i18next";
+import { NavLink } from "react-router";
 import AuthFooterLink from "../shared/AuthFooterLink";
 import RegisterCard from "./RegisterCard";
 import RegisterStepper from "./RegisterStepper";
@@ -9,7 +11,6 @@ import OrganizationStep from "./steps/OrganizationStep";
 import TemplateStep from "./steps/TemplateStep";
 import authService from "../../../services/api/authService";
 import AuthLogo from "../shared/AuthLogo";
-import { useTranslation } from "react-i18next";
 import { resolveRegisterError } from "../../../utils/authErrorMessage";
 import { useOnboardingSetupMutation } from "../../../hooks/useOnboardingQueries";
 import {
@@ -18,6 +19,13 @@ import {
   persistPendingOnboardingDraft,
   readPendingOnboardingDraft,
 } from "../../../lib/onboardingStorage";
+import {
+  buildInvitationPath,
+  clearPendingInvitationToken,
+  resolveInviteRegistrationToken,
+  setPendingInvitationToken,
+} from "../../../lib/invitationStorage";
+import { acceptInvitation, getInvitationDetails } from "../../../services/api/membersService";
 
 const initialValues = {
   account: {
@@ -72,11 +80,17 @@ function mapOrganizationForApi(organization) {
 
 const RegisterContainer = () => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const inviteToken = resolveInviteRegistrationToken(searchParams);
+  const isInviteRegistration = Boolean(inviteToken);
   const onboardingSetupMutation = useOnboardingSetupMutation();
 
   const [step, setStep] = useState(1);
   const [values, setValues] = useState(() => {
+    if (isInviteRegistration) {
+      return initialValues;
+    }
+
     const draft = readPendingOnboardingDraft();
     if (!draft) {
       return initialValues;
@@ -96,16 +110,76 @@ const RegisterContainer = () => {
   });
   const [accountSubmitError, setAccountSubmitError] = useState("");
   const [inviteSubmitError, setInviteSubmitError] = useState("");
+  const [inviteDetails, setInviteDetails] = useState(null);
+  const [inviteDetailsError, setInviteDetailsError] = useState("");
+  const [inviteDetailsLoading, setInviteDetailsLoading] = useState(isInviteRegistration);
+  const [signupLoading, setSignupLoading] = useState(false);
 
-  const loading = onboardingSetupMutation.isPending;
+  const loading = onboardingSetupMutation.isPending || signupLoading;
 
   useEffect(() => {
+    if (!inviteToken) {
+      return;
+    }
+
+    setPendingInvitationToken(inviteToken);
+  }, [inviteToken]);
+
+  useEffect(() => {
+    if (!isInviteRegistration) {
+      return undefined;
+    }
+
+    let cancelled = false;
+
+    const loadInviteDetails = async () => {
+      try {
+        setInviteDetailsLoading(true);
+        setInviteDetailsError("");
+        const details = await getInvitationDetails(inviteToken);
+        if (cancelled) {
+          return;
+        }
+
+        setInviteDetails(details);
+        if (details?.email) {
+          setValues((current) => ({
+            ...current,
+            account: {
+              ...current.account,
+              email: String(details.email).trim().toLowerCase(),
+            },
+          }));
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setInviteDetailsError(error.message || t("registerUi.inviteSignup.detailsFailed"));
+        }
+      } finally {
+        if (!cancelled) {
+          setInviteDetailsLoading(false);
+        }
+      }
+    };
+
+    void loadInviteDetails();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [inviteToken, isInviteRegistration, t]);
+
+  useEffect(() => {
+    if (isInviteRegistration) {
+      return undefined;
+    }
+
     persistPendingOnboardingDraft({
       organization: mapOrganizationForApi(values.organization),
       template: values.template,
       invites: values.invites,
     });
-  }, [values.invites, values.organization, values.template]);
+  }, [isInviteRegistration, values.invites, values.organization, values.template]);
 
   const updateSection = (section, field, value) => {
     setValues((current) => ({
@@ -151,6 +225,47 @@ const RegisterContainer = () => {
     setStep(2);
   };
 
+  const handleInviteSignup = async () => {
+    setAccountSubmitError("");
+
+    const invitedEmail = String(inviteDetails?.email || "").trim().toLowerCase();
+    const accountEmail = values.account.email.trim().toLowerCase();
+
+    if (invitedEmail && accountEmail !== invitedEmail) {
+      setAccountSubmitError(t("registerUi.inviteSignup.emailMismatch", { email: invitedEmail }));
+      return;
+    }
+
+    setSignupLoading(true);
+
+    try {
+      const fullName = [values.account.firstName, values.account.lastName].filter(Boolean).join(" ").trim();
+      await authService.register({
+        email: accountEmail,
+        password: values.account.password,
+        name: fullName,
+      });
+
+      clearPendingOnboardingDraft();
+      clearOnboardingSession();
+
+      try {
+        await acceptInvitation(inviteToken);
+        clearPendingInvitationToken();
+        window.location.href = "/dashboard";
+        return;
+      } catch (acceptError) {
+        window.location.href = buildInvitationPath(inviteToken);
+        return;
+      }
+    } catch (error) {
+      const resolved = resolveRegisterError(error, t);
+      setAccountSubmitError(resolved.message);
+    } finally {
+      setSignupLoading(false);
+    }
+  };
+
   const handleLaunchWorkspace = async (invites = values.invites) => {
     const inviteValidation = validateInvites(invites);
     if (!inviteValidation.valid) {
@@ -177,7 +292,7 @@ const RegisterContainer = () => {
 
       clearPendingOnboardingDraft();
       clearOnboardingSession();
-      navigate("/onboarding", { replace: true });
+      window.location.href = "/onboarding";
     } catch (error) {
       const resolved = resolveRegisterError(error, t);
       if (resolved.redirectStep === 1) {
@@ -190,6 +305,43 @@ const RegisterContainer = () => {
   };
 
   const renderStep = () => {
+    if (isInviteRegistration) {
+      if (inviteDetailsLoading) {
+        return (
+          <div className="py-10 text-center text-sm text-text-secondary">
+            {t("registerUi.inviteSignup.loadingDetails")}
+          </div>
+        );
+      }
+
+      if (inviteDetailsError) {
+        return (
+          <div className="space-y-4 py-4 text-center">
+            <p className="text-sm text-red-500">{inviteDetailsError}</p>
+            <NavLink
+              to={buildInvitationPath(inviteToken)}
+              className="inline-flex rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-primary hover:bg-slate-50"
+            >
+              {t("registerUi.inviteSignup.backToInvite")}
+            </NavLink>
+          </div>
+        );
+      }
+
+      return (
+        <AccountStep
+          values={values.account}
+          onChange={(field, value) => updateSection("account", field, field === "email" ? value.toLowerCase() : value)}
+          onNext={handleInviteSignup}
+          submitError={accountSubmitError}
+          loading={loading}
+          inviteMode
+          inviteDetails={inviteDetails}
+          lockEmail={Boolean(inviteDetails?.email)}
+        />
+      );
+    }
+
     switch (step) {
       case 1:
         return (
@@ -240,7 +392,18 @@ const RegisterContainer = () => {
     <div className="w-full max-w-[520px]">
       <AuthLogo />
 
-      <RegisterStepper step={step} />
+      {!isInviteRegistration ? <RegisterStepper step={step} /> : null}
+
+      {isInviteRegistration && inviteDetails ? (
+        <div className="mb-5 rounded-2xl border border-sky-100 bg-sky-50 px-4 py-3 text-center text-sm text-sky-900 dark:border-sky-900/40 dark:bg-sky-950/20 dark:text-sky-100">
+          {t("registerUi.inviteSignup.banner", {
+            workspace: inviteDetails.spaceName,
+            role: t(`members.roles.${String(inviteDetails.role || "MEMBER").toUpperCase()}`, {
+              defaultValue: inviteDetails.role,
+            }),
+          })}
+        </div>
+      ) : null}
 
       <RegisterCard>
         <div className="animate-fadeIn">{renderStep()}</div>
@@ -249,7 +412,7 @@ const RegisterContainer = () => {
       <AuthFooterLink
         text={t("registerUi.alreadyAccount")}
         linkText={t("registerUi.logIn")}
-        href="/login"
+        href={isInviteRegistration ? `/login?redirect=${encodeURIComponent(buildInvitationPath(inviteToken))}` : "/login"}
         className="mt-4"
       />
     </div>

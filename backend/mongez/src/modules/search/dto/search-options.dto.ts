@@ -9,6 +9,10 @@ export class SearchOptionsDto {
   spaceId!: string;
 
   @IsOptional()
+  @IsString()
+  departmentId?: string;
+
+  @IsOptional()
   @IsArray()
   @IsString({ each: true })
   types?: string[] = ['task', 'approval', 'file', 'comment'];

@@ -14,8 +14,8 @@ export class TrashController {
   @Get()
   @UseGuards(SpaceMemberGuard)
   @ApiOperation({ summary: 'List all soft-deleted items in a space' })
-  async list(@Query('spaceId') spaceId: string) {
-    return this.trashService.listTrash(spaceId);
+  async list(@Req() req: any, @Query('spaceId') spaceId: string) {
+    return this.trashService.listTrash(spaceId, req.user.userId);
   }
 
   @Post(':id/restore')

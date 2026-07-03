@@ -8,7 +8,16 @@ import PasswordInput from "../../shared/PasswordInput";
 import SocialAuthButtons from "../../shared/SocialAuthButtons";
 import { useLocaleDirection } from "../../../../hooks/useLocaleDirection";
 
-const AccountStep = ({ values, onChange, onNext, submitError = "", loading = false }) => {
+const AccountStep = ({
+  values,
+  onChange,
+  onNext,
+  submitError = "",
+  loading = false,
+  inviteMode = false,
+  inviteDetails = null,
+  lockEmail = false,
+}) => {
   const { t } = useTranslation();
   const { isRTL } = useLocaleDirection();
   const [errors, setErrors] = useState({});
@@ -91,20 +100,29 @@ const AccountStep = ({ values, onChange, onNext, submitError = "", loading = fal
   return (
     <div className="animate-fadeIn">
       <h1 className="mb-1 text-center text-[22px] font-extrabold tracking-[-0.5px] text-text-primary">
-        {t("registerUi.account.title")}
+        {inviteMode ? t("registerUi.inviteSignup.title") : t("registerUi.account.title")}
       </h1>
 
       <p className="mb-7 text-center text-[13px] text-text-secondary">
-        {t("registerUi.account.description")}
+        {inviteMode
+          ? t("registerUi.inviteSignup.description", {
+              workspace: inviteDetails?.spaceName || "",
+              role: t(`members.roles.${String(inviteDetails?.role || "MEMBER").toUpperCase()}`, {
+                defaultValue: inviteDetails?.role || "Member",
+              }),
+            })
+          : t("registerUi.account.description")}
       </p>
 
-      <SocialAuthButtons providers={["google", "microsoft"]} />
+      {!inviteMode ? <SocialAuthButtons providers={["google", "microsoft"]} /> : null}
 
-      <div className="my-5 flex items-center gap-3">
-        <div className="h-px flex-1 bg-border" />
-        <span className="text-[12px] font-medium text-text-tertiary">{t("registerUi.account.orEmail")}</span>
-        <div className="h-px flex-1 bg-border" />
-      </div>
+      {!inviteMode ? (
+        <div className="my-5 flex items-center gap-3">
+          <div className="h-px flex-1 bg-border" />
+          <span className="text-[12px] font-medium text-text-tertiary">{t("registerUi.account.orEmail")}</span>
+          <div className="h-px flex-1 bg-border" />
+        </div>
+      ) : null}
 
       <div className="space-y-3.5">
         <div className="grid grid-cols-1 gap-3 min-[580px]:grid-cols-2">
@@ -138,6 +156,8 @@ const AccountStep = ({ values, onChange, onNext, submitError = "", loading = fal
           error={touched.email ? errors.email : ""}
           success={touched.email && !errors.email && Boolean(values.email)}
           placeholder={t("authUi.emailPlaceholder")}
+          readOnly={lockEmail}
+          disabled={lockEmail}
         />
 
         <div>
@@ -188,17 +208,17 @@ const AccountStep = ({ values, onChange, onNext, submitError = "", loading = fal
           {loading ? (
             <>
               <FaSpinner className="animate-spin text-[10px]" />
-              {t("registerUi.account.creating")}
+              {inviteMode ? t("registerUi.inviteSignup.creating") : t("registerUi.account.creating")}
             </>
           ) : isRTL ? (
             <>
-              {t("registerUi.account.continue")}
+              {inviteMode ? t("registerUi.inviteSignup.submit") : t("registerUi.account.continue")}
               <FaArrowRight className="rotate-180 text-[10px]" />
             </>
           ) : (
             <>
               <FaArrowRight className="text-[10px]" />
-              {t("registerUi.account.continue")}
+              {inviteMode ? t("registerUi.inviteSignup.submit") : t("registerUi.account.continue")}
             </>
           )}
         </AuthButton>

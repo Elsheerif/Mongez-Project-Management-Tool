@@ -2,6 +2,13 @@ import { useEffect, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useAuthSessionQuery } from "../../hooks/useAuthQueries";
+import {
+  buildInvitationPath,
+  clearPendingInvitationToken,
+  getPendingInvitationToken,
+  setPendingInvitationToken,
+} from "../../lib/invitationStorage";
+import { buildLoginRedirectPath } from "../../lib/returnNavigation";
 import { getInvitationDetails, acceptInvitation } from "../../services/api/membersService";
 import { logout } from "../../services/api/authService";
 import AuthLogo from "../../components/AcceptInvitation/AuthLogo";
@@ -55,7 +62,7 @@ export default function AcceptInvitationPage() {
   // If logged out, save token to local storage so they get auto-redirected back after logging in
   useEffect(() => {
     if (authReady && !isAuthenticated && token) {
-      window.localStorage.setItem("pending_invitation_token", token);
+      setPendingInvitationToken(token);
     }
   }, [authReady, isAuthenticated, token]);
 
@@ -66,7 +73,7 @@ export default function AcceptInvitationPage() {
     try {
       await acceptInvitation(token);
       setSuccess(true);
-      window.localStorage.removeItem("pending_invitation_token");
+      clearPendingInvitationToken();
       
       // Redirect to the space or dashboard after a short delay
       setTimeout(() => {
@@ -83,7 +90,7 @@ export default function AcceptInvitationPage() {
   const handleLogoutAndSwitch = async () => {
     try {
       await logout();
-      window.localStorage.removeItem("pending_invitation_token");
+      clearPendingInvitationToken();
       // Force reload to reset all queries & state
       window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
     } catch (err) {
@@ -172,13 +179,16 @@ export default function AcceptInvitationPage() {
                   
                   <div className="grid grid-cols-2 gap-3">
                     <button
-                      onClick={() => navigate("/login")}
+                      onClick={() => navigate(buildLoginRedirectPath(buildInvitationPath(token)))}
                       className="w-full cursor-pointer rounded-xl border border-slate-200 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-900 transition"
                     >
                       Log In
                     </button>
                     <button
-                      onClick={() => navigate("/register")}
+                      onClick={() => {
+                        setPendingInvitationToken(token);
+                        navigate(`/register?invite=${encodeURIComponent(token)}`);
+                      }}
                       className="w-full cursor-pointer rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 py-3 text-sm font-bold text-white hover:shadow-md transition"
                     >
                       Sign Up

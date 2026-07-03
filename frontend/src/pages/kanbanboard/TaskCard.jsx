@@ -8,12 +8,12 @@ import BlockerBox from "./BlockerBox";
 import { CSS } from "@dnd-kit/utilities";
 import { useSortable } from "@dnd-kit/sortable";
 
-const TaskCard = ({ task }) => {
+const TaskCard = ({ task, readOnly = false }) => {
   const navigate = useNavigate();
   const { dir, isRtl } = useLocaleDirection();
 
   const { attributes, listeners, setNodeRef, transform, transition } =
-    useSortable({ id: task.id });
+    useSortable({ id: task.id, disabled: readOnly });
 
   const {
     id,
@@ -78,11 +78,12 @@ const TaskCard = ({ task }) => {
     ...(isRtl ? { borderRightColor: priorityColor } : { borderLeftColor: priorityColor }),
   };
 
+  const dragProps = readOnly ? {} : { ...attributes, ...listeners };
+
   return (
     <article
       ref={setNodeRef}
-      {...attributes}
-      {...listeners}
+      {...dragProps}
       style={combinedStyle}
       className={`
         bg-white dark:bg-slate-800 rounded-xl p-3.5 border border-slate-200 dark:border-slate-700

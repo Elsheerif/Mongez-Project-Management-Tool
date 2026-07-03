@@ -89,12 +89,17 @@ export class TaskRepository {
     return { data, total };
   }
 
-  async findBySpace(spaceId: string, page = 1, limit = 50) {
+  async findBySpace(spaceId: string, page = 1, limit = 50, departmentId?: string) {
     const pageNum = Number(page || 1);
     const limitNum = Number(limit || 50);
     const skip = (pageNum - 1) * limitNum;
     const where: Prisma.TaskWhereInput = {
-      board: { department: { spaceId } },
+      board: {
+        department: {
+          spaceId,
+          ...(departmentId ? { id: departmentId } : {}),
+        },
+      },
       isArchived: false,
       deletedAt: null,
     };
