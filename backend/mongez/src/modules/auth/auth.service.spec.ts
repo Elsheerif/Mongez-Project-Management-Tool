@@ -25,6 +25,7 @@ describe('AuthService', () => {
   let prisma: any;
   let sessionService: jest.Mocked<SessionService>;
   let storageService: jest.Mocked<StorageService>;
+  let emailsQueue: any;
 
   beforeEach(() => {
     userRepo = {
@@ -99,6 +100,10 @@ describe('AuthService', () => {
       getSignedUrl: jest.fn((key: string) => Promise.resolve(`/api/v1/files/key/${encodeURIComponent(key)}/download?signature=test`)),
     } as any;
 
+    emailsQueue = {
+      add: jest.fn().mockResolvedValue(undefined),
+    } as any;
+
     service = new AuthService(
       userRepo,
       userLogRepo,
@@ -108,6 +113,7 @@ describe('AuthService', () => {
       prisma,
       sessionService,
       storageService,
+      emailsQueue,
     );
   });
 
@@ -898,7 +904,11 @@ describe('AuthService', () => {
         membership: { create: jest.fn() },
         board: { create: jest.fn().mockResolvedValue({ id: 'board-1' }) },
         boardColumn: { create: jest.fn() },
-        invitation: { create: jest.fn() },
+        invitation: {
+          create: jest.fn().mockImplementation((args) =>
+            Promise.resolve({ email: args.data.email, token: 'mock-token' }),
+          ),
+        },
       };
 
       prisma.$transaction.mockImplementation(async (fn: any) => fn(txMock));
@@ -977,7 +987,11 @@ describe('AuthService', () => {
         membership: { create: jest.fn() },
         board: { create: jest.fn().mockResolvedValue({ id: 'board-1' }) },
         boardColumn: { create: jest.fn() },
-        invitation: { create: jest.fn() },
+        invitation: {
+          create: jest.fn().mockImplementation((args) =>
+            Promise.resolve({ email: args.data.email, token: 'mock-token' }),
+          ),
+        },
       };
       prisma.$transaction.mockImplementation(async (fn: any) => fn(txMock));
 

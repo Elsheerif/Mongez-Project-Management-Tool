@@ -60,9 +60,13 @@ describe('TaskAccessGuard', () => {
 
   it('UT-GRD-007: should allow access and attach taskSpaceId to request for space members', async () => {
     (prisma.task.findUnique as jest.Mock).mockResolvedValue({
-      board: { department: { spaceId: 'space-1' } },
+      isArchived: false,
+      board: { departmentId: 'dept-1', department: { spaceId: 'space-1' } },
     });
-    (prisma.membership.findFirst as jest.Mock).mockResolvedValue({ id: 'membership-1' });
+    (prisma.membership.findFirst as jest.Mock).mockResolvedValue({
+      departmentId: null,
+      role: { name: 'OWNER' },
+    });
 
     const request: any = { user: { userId: 'user-1' }, params: { id: 'task-1' } };
     const ctx = buildContext(request);
@@ -75,9 +79,13 @@ describe('TaskAccessGuard', () => {
 
   it('should also accept taskId from params.taskId field', async () => {
     (prisma.task.findUnique as jest.Mock).mockResolvedValue({
-      board: { department: { spaceId: 'space-1' } },
+      isArchived: false,
+      board: { departmentId: 'dept-1', department: { spaceId: 'space-1' } },
     });
-    (prisma.membership.findFirst as jest.Mock).mockResolvedValue({ id: 'membership-1' });
+    (prisma.membership.findFirst as jest.Mock).mockResolvedValue({
+      departmentId: null,
+      role: { name: 'OWNER' },
+    });
 
     const request: any = { user: { userId: 'user-1' }, params: { taskId: 'task-from-nested-route' } };
     const ctx = buildContext(request);

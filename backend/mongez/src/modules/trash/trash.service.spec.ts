@@ -42,7 +42,10 @@ describe('TrashService', () => {
     };
 
     storage = { delete: jest.fn().mockResolvedValue(undefined) };
-    spaceAccess = { assertMember: jest.fn().mockResolvedValue('OWNER') };
+    spaceAccess = {
+      assertMember: jest.fn().mockResolvedValue('OWNER'),
+      getMembershipContext: jest.fn().mockResolvedValue({ role: 'OWNER', departmentId: null }),
+    };
 
     service = new TrashService(prisma as PrismaService, storage, spaceAccess);
   });
@@ -52,10 +55,10 @@ describe('TrashService', () => {
   describe('listTrash()', () => {
     it('UT-TRASH-LIST-001: should return mapped soft-deleted boards, tasks, and workflows', async () => {
       prisma.board.findMany.mockResolvedValue([
-        { id: 'board-1', name: 'Board A', deletedAt: new Date(), deletedById: 'u-1', department: { name: 'Dept A' } },
+        { id: 'board-1', name: 'Board A', deletedAt: new Date(), deletedById: 'u-1', department: { id: 'dept-1', name: 'Dept A' } },
       ]);
       prisma.task.findMany.mockResolvedValue([
-        { id: 'task-1', title: 'Task A', identifier: 'T-1', deletedAt: new Date(), deletedById: 'u-1', board: { name: 'Board A' } },
+        { id: 'task-1', title: 'Task A', identifier: 'T-1', deletedAt: new Date(), deletedById: 'u-1', board: { name: 'Board A', department: { id: 'dept-1', name: 'Dept A' } } },
       ]);
       prisma.workflowInstance.findMany.mockResolvedValue([
         { id: 'wf-1', entityType: 'BUDGET', deletedAt: new Date(), deletedById: 'u-1' },
@@ -185,7 +188,7 @@ describe('TrashService', () => {
 
       const result = await service.restore('board-1', 'user-1');
 
-      expect(spaceAccess.assertMember).toHaveBeenCalledWith('user-1', 'space-1');
+      expect(spaceAccess.getMembershipContext).toHaveBeenCalledWith('user-1', 'space-1');
       expect(result).toEqual({ type: 'board', id: 'board-1' });
       expect(prisma.board.update).toHaveBeenCalledWith({
         where: { id: 'board-1' },
@@ -258,7 +261,7 @@ describe('TrashService', () => {
 
     it('UT-TRASH-REST-006: should deny restore for a non-member of the item space', async () => {
       prisma.board.findUnique.mockResolvedValue({ id: 'board-1', restoreToken: 'token-b', department: { spaceId: 'space-1' } });
-      spaceAccess.assertMember.mockRejectedValue(new Error('You are not a member of this space'));
+      spaceAccess.getMembershipContext.mockRejectedValue(new Error('You are not a member of this space'));
 
       await expect(service.restore('board-1', 'attacker')).rejects.toThrow('You are not a member of this space');
       expect(prisma.board.update).not.toHaveBeenCalled();

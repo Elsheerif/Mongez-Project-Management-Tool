@@ -3,6 +3,23 @@ import { CalendarRepository } from '../repositories/calendar.repository';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import { CalendarEventSource } from '@prisma/client';
 
+jest.mock('https', () => ({
+  get: jest.fn().mockImplementation((url, callback) => {
+    const mockReq = {
+      on: jest.fn(),
+      setTimeout: jest.fn(),
+      destroy: jest.fn(),
+    };
+    setTimeout(() => {
+      const errorCalls = mockReq.on.mock.calls.filter((c) => c[0] === 'error');
+      if (errorCalls.length > 0) {
+        errorCalls[0][1](new Error('Mocked network error in tests'));
+      }
+    }, 0);
+    return mockReq;
+  }),
+}));
+
 describe('CalendarService', () => {
   let service: CalendarService;
   let repo: jest.Mocked<CalendarRepository>;

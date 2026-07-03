@@ -97,6 +97,7 @@ describe('BoardsService', () => {
 
   describe('getByDepartment()', () => {
     it('should return paginated boards for department', async () => {
+      (prisma.department.findUnique as jest.Mock).mockResolvedValue({ spaceId: 'space-1' });
       boardRepo.findByDepartment.mockResolvedValue({ data: [mockBoard], total: 1 } as any);
 
       const result = await service.getByDepartment('dept-1', 1, 10);

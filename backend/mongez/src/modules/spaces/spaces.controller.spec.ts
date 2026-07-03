@@ -106,18 +106,18 @@ describe('SpacesController & InvitationsController', () => {
       const stats = { tasksCount: 10, membersCount: 3 };
       service.getStats.mockResolvedValue(stats as any);
 
-      const result = await spacesController.getStats('space-1');
+      const result = await spacesController.getStats('space-1', mockRequest);
 
-      expect(service.getStats).toHaveBeenCalledWith('space-1');
+      expect(service.getStats).toHaveBeenCalledWith('space-1', 'user-1');
       expect(result.tasksCount).toBe(10);
     });
 
     it('UT-SPACE-CTRL-007: should fetch departments in space', async () => {
       service.getDepartments.mockResolvedValue([{ id: 'dept-1' }] as any);
 
-      const result = await spacesController.getDepartments('space-1');
+      const result = await spacesController.getDepartments(mockRequest, 'space-1');
 
-      expect(service.getDepartments).toHaveBeenCalledWith('space-1');
+      expect(service.getDepartments).toHaveBeenCalledWith('space-1', 'user-1');
       expect(result).toHaveLength(1);
     });
 
@@ -135,9 +135,9 @@ describe('SpacesController & InvitationsController', () => {
       const dto = { name: 'Support' } as any;
       service.updateDepartment.mockResolvedValue({ id: 'dept-1', ...dto });
 
-      const result = await spacesController.updateDepartment('dept-1', dto);
+      const result = await spacesController.updateDepartment(mockRequest, 'dept-1', dto);
 
-      expect(service.updateDepartment).toHaveBeenCalledWith('dept-1', dto);
+      expect(service.updateDepartment).toHaveBeenCalledWith('dept-1', dto, 'user-1');
       expect(result.name).toBe('Support');
     });
 
@@ -152,9 +152,9 @@ describe('SpacesController & InvitationsController', () => {
     it('UT-SPACE-CTRL-011: should list space members', async () => {
       service.getMembers.mockResolvedValue([{ id: 'member-1' }] as any);
 
-      const result = await spacesController.getMembers('space-1');
+      const result = await spacesController.getMembers(mockRequest, 'space-1');
 
-      expect(service.getMembers).toHaveBeenCalledWith('space-1');
+      expect(service.getMembers).toHaveBeenCalledWith('space-1', 'user-1');
       expect(result).toHaveLength(1);
     });
 
@@ -162,9 +162,9 @@ describe('SpacesController & InvitationsController', () => {
       const dto = { role: 'ADMIN' } as any;
       service.changeRole.mockResolvedValue({ id: 'm-1', role: 'ADMIN' } as any);
 
-      const result = await spacesController.changeRole('space-1', 'user-2', dto);
+      const result = await spacesController.changeRole(mockRequest, 'space-1', 'user-2', dto);
 
-      expect(service.changeRole).toHaveBeenCalledWith('space-1', 'user-2', dto);
+      expect(service.changeRole).toHaveBeenCalledWith('space-1', 'user-2', dto, 'user-1');
       expect(result.role).toBe('ADMIN');
     });
 
@@ -188,27 +188,27 @@ describe('SpacesController & InvitationsController', () => {
       const dto = { email: 'guest@example.com', role: 'MEMBER' } as any;
       service.inviteMember.mockResolvedValue({ id: 'invite-1', ...dto });
 
-      const result = await spacesController.inviteMember('space-1', dto);
+      const result = await spacesController.inviteMember(mockRequest, 'space-1', dto);
 
-      expect(service.inviteMember).toHaveBeenCalledWith('space-1', dto);
+      expect(service.inviteMember).toHaveBeenCalledWith('space-1', dto, 'user-1');
       expect(result.id).toBe('invite-1');
     });
 
     it('UT-SPACE-CTRL-016: should list pending invitations', async () => {
       service.getPendingInvitations.mockResolvedValue([{ id: 'invite-1' }] as any);
 
-      const result = await spacesController.getPendingInvitations('space-1');
+      const result = await spacesController.getPendingInvitations(mockRequest, 'space-1');
 
-      expect(service.getPendingInvitations).toHaveBeenCalledWith('space-1');
+      expect(service.getPendingInvitations).toHaveBeenCalledWith('space-1', 'user-1');
       expect(result).toHaveLength(1);
     });
 
     it('UT-SPACE-CTRL-017: should cancel pending invitation', async () => {
       service.cancelInvitation.mockResolvedValue(undefined);
 
-      await spacesController.cancelInvitation('invite-1');
+      await spacesController.cancelInvitation(mockRequest, 'space-1', 'invite-1');
 
-      expect(service.cancelInvitation).toHaveBeenCalledWith('invite-1');
+      expect(service.cancelInvitation).toHaveBeenCalledWith('invite-1', 'user-1', 'space-1');
     });
   });
 
