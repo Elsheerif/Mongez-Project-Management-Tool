@@ -145,7 +145,20 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
 
   async handleConnection(client: Socket) {
     try {
-      const token = (client.handshake.auth.token || client.handshake.headers.authorization)?.replace('Bearer ', '');
+      let token = (client.handshake.auth.token || client.handshake.headers.authorization)?.replace('Bearer ', '');
+      if (token === 'session_active') {
+        token = undefined;
+      }
+
+      if (!token && client.handshake.headers.cookie) {
+        const cookies = client.handshake.headers.cookie.split(';').reduce((acc, c) => {
+          const [key, val] = c.trim().split('=');
+          acc[key] = val;
+          return acc;
+        }, {} as Record<string, string>);
+        token = cookies['access_token'];
+      }
+
       if (!token) throw new Error('No token');
 
       const payload = await this.jwtService.verifyAccessToken(token);

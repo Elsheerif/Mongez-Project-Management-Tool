@@ -32,30 +32,17 @@ export const getCsrfToken = async (force = false) => {
 };
 
 export const refreshAuthTokens = async () => {
-  const refreshToken = getRefreshToken();
-
-  if (!refreshToken) {
-    clearClientSessionData();
-    throw new Error("No refresh token available.");
-  }
-
   const response = await axios.post(
     `${API_BASE_URL}/auth/refresh`,
-    { refreshToken },
+    {},
     { withCredentials: true }
   );
 
-  const { accessToken: nextAccessToken, refreshToken: nextRefreshToken } =
-    response.data?.data ?? response.data;
-
-  setTokens({
-    accessToken: nextAccessToken,
-    refreshToken: nextRefreshToken,
-  });
+  setTokens();
 
   return {
-    accessToken: nextAccessToken,
-    refreshToken: nextRefreshToken,
+    accessToken: "session_active",
+    refreshToken: "session_active",
   };
 };
 
@@ -72,7 +59,7 @@ apiClient.interceptors.request.use(
   async (config) => {
     const token = getAccessToken();
 
-    if (token) {
+    if (token && token !== "session_active") {
       config.headers.Authorization = `Bearer ${token}`;
     }
 
