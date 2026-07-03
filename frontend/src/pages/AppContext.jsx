@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useRef } from "react";
 import { useSelector } from "react-redux";
+import { useNavigate } from "react-router";
 import boardsService from "../services/api/boardsService";
 import membersService from "../services/api/membersService";
 import spacesService from "../services/api/spacesService";
@@ -38,6 +39,7 @@ function flattenBoards(boardsByDepartment) {
 }
 
 export function AppProvider({ children }) {
+  const navigate = useNavigate();
   const user = useSelector((state) => state.users?.user || null);
   const { getSpacePresence } = useSocket();
   const [spaces, setSpaces] = useState([]);
@@ -129,6 +131,12 @@ export function AppProvider({ children }) {
 
     try {
       const list = await fetchSpaces();
+
+      if (list.length === 0) {
+        navigate("/onboarding", { replace: true });
+        return;
+      }
+
       const nextSpaceId =
         list.find((space) => space.id === activeSpaceId)?.id ||
         list[0]?.id ||
@@ -157,7 +165,7 @@ export function AppProvider({ children }) {
     } finally {
       setLoading(false);
     }
-  }, [activeBoardId, activeSpaceId, ensureSpaceData, fetchSpaces]);
+  }, [activeBoardId, activeSpaceId, ensureSpaceData, fetchSpaces, navigate]);
 
   useEffect(() => {
     void refreshApp();

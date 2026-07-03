@@ -26,16 +26,16 @@ const OAuthCallbackPage = () => {
   });
 
   const getSafePostOAuthTarget = (targetPath) => {
-    if (!targetPath || targetPath === '/') {
-      return '/login';
+    if (!targetPath || targetPath.startsWith('http://') || targetPath.startsWith('https://')) {
+      return '/dashboard';
     }
 
-    const publicPaths = ['/login', '/register', '/forgot-password', '/verify-email', '/oauth/callback', '/invitation'];
-    if (publicPaths.includes(targetPath)) {
-      return targetPath;
+    const loginRegisterPaths = ['/login', '/register', '/'];
+    if (loginRegisterPaths.includes(targetPath)) {
+      return '/dashboard';
     }
 
-    return '/login';
+    return targetPath;
   };
 
   useEffect(() => {
