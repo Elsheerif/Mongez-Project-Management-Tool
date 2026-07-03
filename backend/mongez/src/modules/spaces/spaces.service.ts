@@ -267,12 +267,14 @@ export class SpacesService {
   }
 
   async inviteMember(spaceId: string, dto: InviteMemberDto) {
-  const allowedRoles = ['OWNER', 'ADMIN', 'MEMBER'];
+  const role = (dto.role ?? 'MEMBER').toUpperCase();
 
-  if (!allowedRoles.includes(dto.role ?? 'MEMBER')) {
+  const allowedRoles = ['OWNER', 'ADMIN', 'MEMBER'];
+  if (!allowedRoles.includes(role)) {
     throw new ForbiddenException('Invalid role');
   }
 
+  // Check if user is already a member
   const existingMember = await this.prisma.user.findFirst({
     where: {
       email: dto.email,
@@ -281,9 +283,12 @@ export class SpacesService {
   });
 
   if (existingMember) {
-    throw new ConflictException('This user is already a member of the space');
+    throw new ConflictException(
+      'This user is already a member of the space',
+    );
   }
 
+  // Check if there's already a pending invitation
   const pending = await this.prisma.invitation.findFirst({
     where: {
       email: dto.email,
@@ -299,11 +304,22 @@ export class SpacesService {
     );
   }
 
-  return this.invitationRepo.create(
+  const invitation = await this.invitationRepo.create(
     spaceId,
     dto.email,
-    dto.role ?? 'MEMBER',
+    role,
   );
+
+  await this.emailsQueue.add(JOB_NAMES.SEND_EMAIL, {
+    type: 'invitation',
+    payload: {
+      to: dto.email,
+      token: invitation.token,
+      spaceId,
+    },
+  });
+
+  return invitation;
 }
 
   async cancelInvitation(inviteId: string) {
