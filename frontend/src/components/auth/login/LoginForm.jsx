@@ -68,7 +68,7 @@ const LoginForm = () => {
 
     try {
       await authService.login({
-        email,
+        email: email.trim().toLowerCase(),
         password,
         ...(twoFactorRequired ? { twoFactorCode: twoFactorCode.trim() } : {}),
       });
@@ -103,7 +103,7 @@ const LoginForm = () => {
         type="email"
         id={emailInputId}
         value={email}
-        onChange={(e) => setEmail(e.target.value)}
+        onChange={(e) => setEmail(e.target.value.toLowerCase())}
         onBlur={() => handleBlur("email")}
         icon={FaEnvelope}
         error={touched.email ? errors.email : ""}

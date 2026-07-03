@@ -117,10 +117,7 @@ function AppContent() {
     document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
     document.documentElement.lang = language;
     window.localStorage.setItem("mongez.language", language);
-    if ((i18n.resolvedLanguage || i18n.language || "en").slice(0, 2) !== language) {
-      void i18n.changeLanguage(language);
-    }
-  }, [i18n, language]);
+  }, [language]);
 
   return (
     <Suspense fallback={<PageSkeleton />}>

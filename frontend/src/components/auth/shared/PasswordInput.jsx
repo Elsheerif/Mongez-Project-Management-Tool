@@ -41,7 +41,7 @@ const PasswordInput = ({
 
       <div className="relative">
         <FaLock
-          className={`absolute top-1/2 -translate-y-1/2 text-[14px] text-text-tertiary ${
+          className={`pointer-events-none absolute top-1/2 z-10 -translate-y-1/2 text-[14px] text-text-tertiary ${
             isRTL ? "right-3" : "left-3"
           }`}
           aria-hidden="true"
@@ -58,7 +58,7 @@ const PasswordInput = ({
           type="button"
           onClick={() => setShowPassword((current) => !current)}
           aria-label={showPassword ? t("authUi.hidePassword") : t("authUi.showPassword")}
-          className={`absolute top-1/2 -translate-y-1/2 rounded-lg p-1 text-text-tertiary transition-colors hover:text-text-primary focus:outline-none focus:ring-2 focus:ring-primary ${
+          className={`absolute top-1/2 z-10 -translate-y-1/2 rounded-lg p-1 text-text-tertiary transition-colors hover:text-text-primary focus:outline-none focus:ring-2 focus:ring-primary ${
             isRTL ? "left-3" : "right-3"
           }`}
         >

@@ -42,7 +42,7 @@ const AuthInput = ({
       <div className="relative">
         {Icon && (
           <Icon
-            className={`absolute top-1/2 -translate-y-1/2 text-[14px] text-text-tertiary ${
+            className={`pointer-events-none absolute top-1/2 z-10 -translate-y-1/2 text-[14px] text-text-tertiary ${
               isRTL ? "right-3" : "left-3"
             }`}
             aria-hidden="true"

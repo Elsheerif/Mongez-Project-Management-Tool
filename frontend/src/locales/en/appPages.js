@@ -394,11 +394,84 @@ const appPagesEn = {
       back: "Back",
     },
     errors: {
-      orgName: "Organization name must be at least 3 characters long.",
+      orgName: "Organization name is required.",
       country: "Country must use a 2-letter ISO code like EG, US, or GB.",
       duplicateInvite: "Remove the duplicate invite for {{email}}.",
       invalidInvite: "Fix the invalid invite email: {{email}}.",
       failed: "Onboarding failed. Please try again.",
+    },
+  },
+  onboardingWalkthrough: {
+    fallbackName: "there",
+    skip: "Skip setup →",
+    stepCounter: "Step {{step}} of {{total}}",
+    back: "Back",
+    continue: "Continue",
+    welcome: {
+      title: "Welcome to Mongez, {{name}}!",
+      subtitle: "Let's set up your workspace in just a few steps. This will take about 2 minutes.",
+      cta: "Let's get started",
+      goals: [
+        {
+          title: "Create your first project",
+          description: "Set up a board to organize your tasks",
+        },
+        {
+          title: "Invite team members",
+          description: "Bring your colleagues on board",
+        },
+        {
+          title: "Try AI assistant",
+          description: "Ask anything about your workspace",
+        },
+        {
+          title: "Set up your profile",
+          description: "Add photo, title, and preferences",
+        },
+      ],
+    },
+    useCases: {
+      title: "What will you use Mongez for?",
+      subtitle: "This helps us tailor your workspace to your needs.",
+      items: [
+        { title: "Task Management", description: "Track tasks & deadlines" },
+        { title: "Budget Tracking", description: "Monitor spending" },
+        { title: "Reporting", description: "Generate reports" },
+        { title: "Team Collab", description: "Work together" },
+        { title: "Compliance", description: "Audit & documentation" },
+        { title: "AI Insights", description: "Smart predictions" },
+      ],
+    },
+    tips: {
+      title: "Quick tips to get the most out of Mongez",
+      subtitle: "Here are the top features you should know about.",
+      items: [
+        {
+          title: "⌘K — Command bar",
+          description: "Search, create, and navigate instantly",
+        },
+        {
+          title: "🤖 AI Assistant — Ask anything",
+          description: "\"Why is Funding blocked?\" or \"Summarize this week\"",
+        },
+        {
+          title: "Auto-reports for donors",
+          description: "One-click executive summary with AI narrative",
+        },
+        {
+          title: "Arabic & Hijri calendar",
+          description: "Full RTL support with Egyptian calendar",
+        },
+      ],
+    },
+    done: {
+      title: "You're all set!",
+      subtitle: "Your workspace is ready. Start managing your projects with AI-powered insights right away.",
+      cta: "Go to Dashboard",
+      shortcuts: [
+        { title: "Open Board", description: "View your Kanban board" },
+        { title: "My Work", description: "See your tasks" },
+      ],
     },
   },
   whiteboard: {
@@ -1462,6 +1535,13 @@ const appPagesEn = {
       },
     },
   },
+  notificationNudge: {
+    dismiss: "Dismiss notification",
+    view: "View",
+    open: "Open",
+    viewAll: "View all",
+    notNow: "Not now",
+  },
   searchPage: {
     emptyAria: "Search",
     resultsAria: 'Search results for "{{query}}"',
@@ -1725,7 +1805,7 @@ const appPagesEn = {
     invitationInvalid: "This invitation link isn't valid anymore.",
     invitationAlreadyAccepted: "This invitation was already accepted.",
     onboardingSetupFailed: "Workspace setup hit a configuration issue. Please contact support.",
-    organizationNameInvalid: "Organization name must be at least 2 characters.",
+    organizationNameInvalid: "Organization name is required.",
   },
   registerUi: {
     steps: ["Account", "Organization", "Space", "Invite"],
@@ -1783,7 +1863,7 @@ const appPagesEn = {
     },
     template: {
       title: "Choose a starting template",
-      description: "These options match the onboarding templates available in the backend.",
+      description: "Pick a template to set up your first workspace. You can change it later.",
       back: "Back",
       continue: "Continue",
       validations: {
@@ -1791,22 +1871,40 @@ const appPagesEn = {
       },
       items: [
         {
-          id: "software-dev",
-          name: "Software Development",
-          emoji: "Software",
-          description: "Sprint delivery, bug tracking, and QA workflow",
+          id: "project-board",
+          name: "Project Board",
+          emoji: "Board",
+          description: "General task management",
         },
         {
-          id: "ngo-ops",
+          id: "ngo-operations",
           name: "NGO Operations",
-          emoji: "Programs",
-          description: "Grant proposals, donor reviews, and budget approvals",
+          emoji: "NGO",
+          description: "Donor reports and procurement",
         },
         {
-          id: "marketing-agency",
-          name: "Marketing Agency",
-          emoji: "Marketing",
-          description: "Creative pipeline, client review, and publishing stages",
+          id: "budget-tracker",
+          name: "Budget Tracker",
+          emoji: "Budget",
+          description: "Finance and allocation",
+        },
+        {
+          id: "education-program",
+          name: "Education Program",
+          emoji: "Edu",
+          description: "Curriculum and schools",
+        },
+        {
+          id: "healthcare",
+          name: "Healthcare",
+          emoji: "Health",
+          description: "Clinics and resources",
+        },
+        {
+          id: "blank",
+          name: "Blank",
+          emoji: "Blank",
+          description: "Start from scratch",
         },
       ],
     },

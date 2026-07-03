@@ -394,11 +394,84 @@
       back: "رجوع",
     },
     errors: {
-      orgName: "اسم المنظمة لازم يكون ٣ أحرف على الأقل.",
+      orgName: "اسم المنظمة مطلوب.",
       country: "الدولة لازم تكون كود ISO من حرفين زي EG أو US أو GB.",
       duplicateInvite: "شيل الدعوة المكررة لـ {{email}}.",
       invalidInvite: "صحح إيميل الدعوة الغلط: {{email}}.",
       failed: "فشل الإعداد. حاول تاني.",
+    },
+  },
+  onboardingWalkthrough: {
+    fallbackName: "صديقي",
+    skip: "تخطَّ الإعداد ←",
+    stepCounter: "الخطوة {{step}} من {{total}}",
+    back: "رجوع",
+    continue: "متابعة",
+    welcome: {
+      title: "أهلاً بك في منجز، {{name}}!",
+      subtitle: "لنُعدّ مساحة عملك في خطوات بسيطة. سيستغرق ذلك دقيقتين تقريبًا.",
+      cta: "لنبدأ",
+      goals: [
+        {
+          title: "أنشئ مشروعك الأول",
+          description: "جهّز لوحة لتنظيم مهامك",
+        },
+        {
+          title: "ادعُ أعضاء الفريق",
+          description: "أضف زملاءك للعمل معًا",
+        },
+        {
+          title: "جرّب المساعد الذكي",
+          description: "اسأل عن أي شيء في مساحة عملك",
+        },
+        {
+          title: "أكمل ملفك الشخصي",
+          description: "أضف الصورة والمسمى والتفضيلات",
+        },
+      ],
+    },
+    useCases: {
+      title: "لماذا ستستخدم منجز؟",
+      subtitle: "يساعدنا ذلك على تخصيص مساحة عملك وفق احتياجاتك.",
+      items: [
+        { title: "إدارة المهام", description: "تتبع المهام والمواعيد" },
+        { title: "تتبع الميزانية", description: "راقب الإنفاق" },
+        { title: "التقارير", description: "أنشئ تقارير جاهزة" },
+        { title: "تعاون الفريق", description: "اعملوا معًا بسلاسة" },
+        { title: "الامتثال", description: "التدقيق والتوثيق" },
+        { title: "رؤى الذكاء الاصطناعي", description: "توقعات ذكية" },
+      ],
+    },
+    tips: {
+      title: "نصائح سريعة لأقصى استفادة من منجز",
+      subtitle: "إليك أهم الميزات التي يجب أن تعرفها.",
+      items: [
+        {
+          title: "⌘K — شريط الأوامر",
+          description: "ابحث وأنشئ وتنقّل فورًا",
+        },
+        {
+          title: "🤖 المساعد الذكي — اسأل أي شيء",
+          description: "\"لماذا التمويل متوقف؟\" أو \"لخّص هذا الأسبوع\"",
+        },
+        {
+          title: "تقارير تلقائية للمانحين",
+          description: "ملخص تنفيذي بنقرة واحدة مع سرد ذكي",
+        },
+        {
+          title: "العربية والتقويم الهجري",
+          description: "دعم كامل لـ RTL مع التقويم المصري",
+        },
+      ],
+    },
+    done: {
+      title: "أنت جاهز!",
+      subtitle: "مساحة عملك جاهزة. ابدأ إدارة مشروعاتك برؤى مدعومة بالذكاء الاصطناعي.",
+      cta: "الذهاب إلى لوحة التحكم",
+      shortcuts: [
+        { title: "افتح اللوحة", description: "اعرض لوحة كانبان" },
+        { title: "عملي", description: "اطّلع على مهامك" },
+      ],
     },
   },
   whiteboard: {
@@ -1462,6 +1535,13 @@
       },
     },
   },
+  notificationNudge: {
+    dismiss: "إغلاق الإشعار",
+    view: "عرض",
+    open: "فتح",
+    viewAll: "عرض الكل",
+    notNow: "ليس الآن",
+  },
   searchPage: {
     emptyAria: "البحث",
     resultsAria: 'نتائج البحث عن "{{query}}"',
@@ -1725,7 +1805,7 @@
     invitationInvalid: "رابط الدعوة هذا لم يعد صالحًا.",
     invitationAlreadyAccepted: "تم قبول هذه الدعوة مسبقًا.",
     onboardingSetupFailed: "واجه إعداد مساحة العمل مشكلة في الإعداد. يرجى التواصل مع الدعم.",
-    organizationNameInvalid: "يجب أن يكون اسم المنظمة مكوّنًا من حرفين على الأقل.",
+    organizationNameInvalid: "يجب إدخال اسم المنظمة.",
   },
   registerUi: {
     steps: ["الحساب", "المنظمة", "المساحة", "الدعوات"],
@@ -1783,7 +1863,7 @@
     },
     template: {
       title: "اختر قالب البداية",
-      description: "هذه الخيارات تطابق قوالب الإعداد الأولي المتاحة في الخلفية.",
+      description: "اختر قالبًا لإعداد مساحة عملك الأولى. يمكنك تغييره لاحقًا.",
       back: "رجوع",
       continue: "متابعة",
       validations: {
@@ -1791,22 +1871,40 @@
       },
       items: [
         {
-          id: "software-dev",
-          name: "تطوير البرمجيات",
-          emoji: "برمجيات",
-          description: "تسليم السبرنت وتتبع الأخطاء وسير عمل الجودة",
+          id: "project-board",
+          name: "لوحة المشروع",
+          emoji: "لوحة",
+          description: "إدارة المهام العامة",
         },
         {
-          id: "ngo-ops",
+          id: "ngo-operations",
           name: "عمليات المنظمات غير الربحية",
-          emoji: "البرامج",
-          description: "مقترحات المنح ومراجعات المانحين واعتمادات الميزانية",
+          emoji: "منظمة",
+          description: "تقارير المانحين والمشتريات",
         },
         {
-          id: "marketing-agency",
-          name: "وكالة تسويق",
-          emoji: "تسويق",
-          description: "سير العمل الإبداعي ومراجعة العملاء ومراحل النشر",
+          id: "budget-tracker",
+          name: "متتبع الميزانية",
+          emoji: "ميزانية",
+          description: "المالية والتخصيص",
+        },
+        {
+          id: "education-program",
+          name: "برنامج تعليمي",
+          emoji: "تعليم",
+          description: "المناهج والمدارس",
+        },
+        {
+          id: "healthcare",
+          name: "الرعاية الصحية",
+          emoji: "صحة",
+          description: "العيادات والموارد",
+        },
+        {
+          id: "blank",
+          name: "فارغ",
+          emoji: "فارغ",
+          description: "ابدأ من الصفر",
         },
       ],
     },

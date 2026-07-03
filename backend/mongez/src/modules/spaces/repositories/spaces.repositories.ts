@@ -344,7 +344,9 @@ export class InvitationRepository {
 
   async create(spaceId: string, email: string, role: string) {
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-    return this.prisma.invitation.create({ data: { spaceId, email, role, expiresAt } });
+    return this.prisma.invitation.create({
+      data: { spaceId, email: email.trim().toLowerCase(), role, expiresAt },
+    });
   }
 
   async accept(token: string) {

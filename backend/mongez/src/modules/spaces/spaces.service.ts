@@ -267,6 +267,7 @@ export class SpacesService {
   }
 
   async inviteMember(spaceId: string, dto: InviteMemberDto) {
+  const email = dto.email.trim().toLowerCase();
   const role = (dto.role ?? 'MEMBER').toUpperCase();
 
   const allowedRoles = ['OWNER', 'ADMIN', 'MEMBER'];
@@ -277,7 +278,7 @@ export class SpacesService {
   // Check if user is already a member
   const existingMember = await this.prisma.user.findFirst({
     where: {
-      email: dto.email,
+      email,
       memberships: { some: { spaceId } },
     },
   });
@@ -291,7 +292,7 @@ export class SpacesService {
   // Check if there's already a pending invitation
   const pending = await this.prisma.invitation.findFirst({
     where: {
-      email: dto.email,
+      email,
       spaceId,
       accepted: false,
       expiresAt: { gt: new Date() },
@@ -306,14 +307,14 @@ export class SpacesService {
 
   const invitation = await this.invitationRepo.create(
     spaceId,
-    dto.email,
+    email,
     role,
   );
 
   await this.emailsQueue.add(JOB_NAMES.SEND_EMAIL, {
     type: 'invitation',
     payload: {
-      to: dto.email,
+      to: email,
       token: invitation.token,
       spaceId,
     },

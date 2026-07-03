@@ -2,6 +2,7 @@ import { FaArrowLeft, FaPlus, FaRocket, FaTimes } from "react-icons/fa";
 import { useTranslation } from "react-i18next";
 import AuthButton from "../../shared/AuthButton";
 import AuthErrorMessage from "../../shared/AuthErrorMessage";
+import AuthDropdown from "../../shared/AuthDropdown";
 import AuthInput from "../../shared/AuthInput";
 import { useLocaleDirection } from "../../../../hooks/useLocaleDirection";
 
@@ -11,6 +12,10 @@ const InviteStep = ({ invites, onChange, onBack, onSubmit, loading, submitError,
   const { t } = useTranslation();
   const { isRTL } = useLocaleDirection();
   const roleLabels = t("registerUi.invite.roles", { returnObjects: true });
+  const roleOptions = roleValues.map((role, index) => ({
+    value: role,
+    label: roleLabels[index] || role,
+  }));
 
   const addInvite = () => {
     onChange([...invites, { email: "", role: roleValues[0] }]);
@@ -45,27 +50,17 @@ const InviteStep = ({ invites, onChange, onBack, onSubmit, loading, submitError,
                 type="email"
                 placeholder={t("registerUi.invite.emailPlaceholder")}
                 value={invite.email}
-                onChange={(event) => updateInvite(index, "email", event.target.value)}
+                onChange={(event) => updateInvite(index, "email", event.target.value.toLowerCase())}
               />
             </div>
 
             <div className="w-[120px] flex-shrink-0">
-              {index === 0 && (
-                <label className="mb-1.5 block text-[13px] font-semibold text-text-primary text-start">
-                  {t("registerUi.invite.role")}
-                </label>
-              )}
-              <select
+              <AuthDropdown
+                label={index === 0 ? t("registerUi.invite.role") : undefined}
                 value={invite.role}
-                onChange={(event) => updateInvite(index, "role", event.target.value)}
-                className="w-full cursor-pointer rounded-lg border-[1.5px] border-border bg-white px-3.5 py-[11px] text-[13px] text-start transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10"
-              >
-                {roleValues.map((role, index) => (
-                  <option key={role} value={role}>
-                    {roleLabels[index] || role}
-                  </option>
-                ))}
-              </select>
+                onChange={(nextRole) => updateInvite(index, "role", nextRole)}
+                options={roleOptions}
+              />
             </div>
 
             <button
