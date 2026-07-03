@@ -12,11 +12,26 @@ export class JsonLoggerService extends ConsoleLogger {
 
   private printJson(level: string, message: any, context?: string, trace?: string) {
     const traceId = this.traceContext?.traceId;
+    let formattedMessage = message;
+    
+    if (message instanceof Error) {
+      formattedMessage = {
+        message: message.message,
+        stack: message.stack,
+      };
+    } else if (typeof message === 'object' && message !== null) {
+      // Handle cases where error objects are wrapped or have message properties
+      const msg = message.message || message.msg;
+      if (msg) {
+        formattedMessage = String(msg);
+      }
+    }
+
     const logData = {
       timestamp: new Date().toISOString(),
       level,
       context: context || this.context || 'Nest',
-      message: typeof message === 'object' ? message : String(message),
+      message: typeof formattedMessage === 'object' ? formattedMessage : String(formattedMessage),
       ...(traceId ? { traceId } : {}),
       ...(trace ? { trace } : {}),
     };
