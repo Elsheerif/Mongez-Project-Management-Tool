@@ -79,7 +79,7 @@ const AISidebar = ({ open, onClose }) => {
       />
 
       <aside
-        className={`fixed top-0 bottom-0 z-[1000] flex w-[360px] flex-col bg-white shadow-2xl transition-transform duration-300 dark:bg-slate-800 ${
+        className={`fixed top-0 bottom-0 z-[1000] flex w-full max-w-[360px] flex-col bg-white shadow-2xl transition-transform duration-300 dark:bg-slate-800 ${
           isRTL
             ? `left-0 border-r border-slate-200 dark:border-slate-700 ${open ? "translate-x-0" : "-translate-x-full"}`
             : `right-0 border-l border-slate-200 dark:border-slate-700 ${open ? "translate-x-0" : "translate-x-full"}`

@@ -41,15 +41,15 @@ const BoardColumn = ({ column, tasks = [], readOnly = false }) => {
   const dragHandleProps = readOnly ? {} : { ...attributes, ...listeners };
 
   return (
-    <section ref={setNodeRef} style={style} className="w-[300px] min-w-[300px] flex flex-col gap-2 shrink-0" dir={dir}>
+    <section ref={setNodeRef} style={style} className="flex max-h-full w-[min(84vw,300px)] min-w-[min(84vw,300px)] shrink-0 snap-start flex-col gap-2" dir={dir}>
       <div
         {...dragHandleProps}
-        className={`flex items-center justify-between mb-2 select-none ${readOnly ? "" : "cursor-grab active:cursor-grabbing"}`}
+        className={`mb-2 flex min-h-10 items-center justify-between select-none ${readOnly ? "" : "cursor-grab active:cursor-grabbing"}`}
       >
         <span style={color ? { color } : {}} className="font-bold text-[14px]">{name}</span>
       </div>
 
-      <div role="list" className="flex flex-col gap-2 flex-1 overflow-y-auto">
+      <div role="list" className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
         <SortableContext items={tasks.map(t => t.id)} strategy={verticalListSortingStrategy}>
           {tasks?.map((task) => (
             <TaskCard key={task.id} task={task} readOnly={readOnly} />
@@ -60,7 +60,7 @@ const BoardColumn = ({ column, tasks = [], readOnly = false }) => {
       {!readOnly ? (
         <button
           type="button"
-          className="py-2 rounded-lg text-[12px] text-slate-400 border border-dashed border-slate-200 hover:border-sky-400 hover:text-sky-500 transition-all cursor-pointer"
+          className="min-h-10 rounded-lg border border-dashed border-slate-200 py-2 text-[12px] text-slate-400 transition-all hover:border-sky-400 hover:text-sky-500 cursor-pointer"
           onClick={() => setShowCreateTaskModal(true)}
         >
           <i className="fa-solid fa-plus" /> {t("kanbanPage.addTask")}

@@ -146,12 +146,12 @@ export default function TableView() {
   };
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-slate-50 dark:bg-slate-900" dir={isRTL ? "rtl" : "ltr"}>
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-slate-50 dark:bg-slate-900" dir={isRTL ? "rtl" : "ltr"}>
       <ViewTabs />
       <Toolbar />
       {readOnly ? <ReadOnlyBanner className="mx-4 mt-3 shrink-0" /> : null}
 
-      <div className="border-b border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-800">
+      <div className="shrink-0 border-b border-slate-200 bg-white px-3 py-3 dark:border-slate-700 dark:bg-slate-800 sm:px-4">
         <div className={`flex flex-col gap-3 md:flex-row md:items-center md:justify-between ${isRTL ? "md:flex-row-reverse" : ""}`}>
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">{t('tableView.title')}</h2>
@@ -159,7 +159,7 @@ export default function TableView() {
               {t('tableView.connected', { board: board?.name || activeBoard?.name || t('tableView.title') })}
             </p>
           </div>
-          <div className={`flex items-center gap-2 ${isRTL ? "flex-row-reverse" : ""}`}>
+          <div className={`grid w-full grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:w-auto lg:flex-wrap lg:items-center ${isRTL ? "lg:flex-row-reverse" : ""}`}>
             <button
               type="button"
               onClick={() => {
@@ -168,7 +168,7 @@ export default function TableView() {
                 void tableQuery.refetch();
               }}
               disabled={loading || !boardIdValue}
-              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 transition hover:border-sky-300 hover:text-sky-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-sky-500/40 dark:hover:text-sky-300"
+              className="min-h-10 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 transition hover:border-sky-300 hover:text-sky-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-sky-500/40 dark:hover:text-sky-300"
             >
               {loading ? t('tableView.refreshing') : t('tableView.refresh')}
             </button>
@@ -179,7 +179,7 @@ export default function TableView() {
                 setCurrentPage(1);
               }}
               placeholder={t('tableView.searchPlaceholder')}
-              className="min-w-[180px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-sky-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:placeholder:text-slate-500"
+              className="min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-sky-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:placeholder:text-slate-500 lg:w-48"
             />
             <select
               value={statusFilter}
@@ -187,7 +187,7 @@ export default function TableView() {
                 setStatusFilter(event.target.value);
                 setCurrentPage(1);
               }}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-sky-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              className="min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-sky-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 lg:w-auto"
             >
               <option value="">{t('tableView.allStatuses')}</option>
               <option value="TODO">{formatStatusLabel("TODO")}</option>
@@ -204,13 +204,13 @@ export default function TableView() {
                 }
               }}
               placeholder={t('tableView.newTaskPlaceholder')}
-              className="min-w-[220px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-sky-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:placeholder:text-slate-500"
+              className="min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-sky-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:placeholder:text-slate-500 lg:w-56"
             />
             <button
               type="button"
               onClick={() => void createTask()}
               disabled={creating || !newTaskTitle.trim() || !boardIdValue}
-              className="rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+              className="min-h-10 rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
             >
               {creating ? t('tableView.creating') : t('tableView.createTask')}
             </button>
@@ -220,7 +220,7 @@ export default function TableView() {
         {createSuccess ? <p className="mt-3 text-xs font-medium text-emerald-600">{createSuccess}</p> : null}
       </div>
 
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {loading ? (
           <div className="flex h-full items-center justify-center">
             <p className="text-slate-500 dark:text-slate-400">{t('tableView.loading')}</p>
@@ -232,7 +232,7 @@ export default function TableView() {
         ) : (
           <>
             <div className="flex-1 overflow-auto">
-              <table className="w-full border-collapse bg-white dark:bg-slate-800">
+              <table className="w-full min-w-[760px] border-collapse bg-white dark:bg-slate-800">
                 <thead className="sticky top-0 border-b border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900/90">
                   <tr>
                     <th
@@ -329,7 +329,7 @@ export default function TableView() {
             </div>
 
             {totalPages > 1 && (
-              <div className={`flex items-center justify-between border-t border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-800 ${isRTL ? "flex-row-reverse" : ""}`}>
+              <div className={`flex flex-col gap-3 border-t border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-800 sm:flex-row sm:items-center sm:justify-between ${isRTL ? "sm:flex-row-reverse" : ""}`}>
                 <div className="text-xs text-slate-600 dark:text-slate-300">
                   {t('tableView.pagination.showing', {
                     from: (safeCurrentPage - 1) * itemsPerPage + 1,

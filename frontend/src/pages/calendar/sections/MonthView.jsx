@@ -19,8 +19,8 @@ export default function MonthView({
   weekdayLabels,
 }) {
   return (
-    <div className="overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-[0_18px_40px_rgba(15,23,42,0.05)] dark:border-slate-700 dark:bg-slate-800">
-      <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
+    <div className="overflow-x-auto rounded-[24px] border border-slate-200 bg-white shadow-[0_18px_40px_rgba(15,23,42,0.05)] dark:border-slate-700 dark:bg-slate-800 sm:rounded-[28px]">
+      <div className="grid min-w-[700px] grid-cols-7 border-b border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900 sm:min-w-0">
         {weekdayLabels.map((label) => (
           <div key={label} className="px-3 py-3 text-center text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500">
             {label}
@@ -28,7 +28,7 @@ export default function MonthView({
         ))}
       </div>
 
-      <div className="grid grid-cols-7">
+      <div className="grid min-w-[700px] grid-cols-7 sm:min-w-0">
         {visibleDates.map((date) => {
           const isOtherMonth = date.getMonth() !== anchorDate.getMonth();
           const isToday = isSameDay(date, new Date());
@@ -45,7 +45,7 @@ export default function MonthView({
               key={dateKey}
               type="button"
               onClick={() => onSelectDate(date)}
-              className={`min-h-[138px] border-b p-2.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-700/40 ${
+              className={`min-h-[112px] border-b p-2.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-700/40 sm:min-h-[138px] ${
                 isRTL ? "border-l border-slate-200 text-right last:border-l-0 dark:border-slate-700" : "border-r border-slate-200 text-left last:border-r-0 dark:border-slate-700"
               } ${
                 isOtherMonth ? "bg-slate-50/60 text-slate-300 dark:bg-slate-900/70 dark:text-slate-600" : "bg-white dark:bg-slate-800"

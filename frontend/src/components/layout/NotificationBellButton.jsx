@@ -101,7 +101,7 @@ const NotificationBellButton = () => {
 
       {open ? (
         <div
-          className={`notification-bell-popover absolute z-40 mt-2 w-80 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800 ${isRTL ? "left-0" : "right-0"}`}
+          className={`notification-bell-popover fixed inset-x-3 top-16 z-40 mt-2 max-h-[calc(100dvh-5rem)] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800 sm:absolute sm:inset-x-auto sm:top-auto sm:w-80 ${isRTL ? "sm:left-0" : "sm:right-0"}`}
           role="tooltip"
         >
           <div className="border-b border-slate-100 px-4 py-3 dark:border-slate-700">

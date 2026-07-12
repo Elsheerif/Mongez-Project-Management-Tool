@@ -267,7 +267,7 @@ export default function TimelineView() {
   const chartWidth = dates.length * CELL_WIDTH[scale];
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-slate-50 dark:bg-slate-900" dir={isRTL ? "rtl" : "ltr"}>
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-slate-50 dark:bg-slate-900" dir={isRTL ? "rtl" : "ltr"}>
       <ViewTabs />
       <Toolbar />
       {readOnly ? <ReadOnlyBanner className="mx-4 mt-3 shrink-0" /> : null}
@@ -278,8 +278,8 @@ export default function TimelineView() {
         </div>
       )}
 
-      <div className="flex h-full flex-col overflow-hidden">
-        <div className={`flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-800 ${isRTL ? "flex-row-reverse" : ""}`}>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div className={`flex flex-col gap-3 border-b border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-800 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between ${isRTL ? "sm:flex-row-reverse" : ""}`}>
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">{t('timeline.title')}</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -325,8 +325,8 @@ export default function TimelineView() {
           </div>
         ) : null}
 
-        <div className={`flex flex-1 overflow-hidden ${isRTL ? "flex-row-reverse" : ""}`}>
-          <div className={`w-64 overflow-y-auto bg-white dark:bg-slate-800 ${isRTL ? "border-l border-slate-200 dark:border-slate-700" : "border-r border-slate-200 dark:border-slate-700"}`}>
+        <div className={`flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row ${isRTL ? "md:flex-row-reverse" : ""}`}>
+          <div className={`max-h-52 w-full overflow-y-auto bg-white dark:bg-slate-800 md:max-h-none md:w-64 ${isRTL ? "md:border-l md:border-slate-200 md:dark:border-slate-700" : "md:border-r md:border-slate-200 md:dark:border-slate-700"}`}>
             <div className="sticky top-0 border-b border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
               {t('timeline.tasks')} <span className="text-xs font-normal text-slate-400 dark:text-slate-500">({tasks.length})</span>
             </div>
@@ -366,7 +366,7 @@ export default function TimelineView() {
             </div>
           </div>
 
-          <div className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
             <div className="sticky top-0 z-10 overflow-x-auto border-b border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
               <div className="flex" style={{ width: `${chartWidth}px` }}>
                 {dates.map((date, index) => {

@@ -130,7 +130,7 @@ const GlobalSearchPopover = () => {
   );
 
   return (
-    <div ref={containerRef} className="global-search relative mx-4 max-w-xl flex-1" id="unifiedSearch">
+    <div ref={containerRef} className="global-search relative order-3 mx-0 w-full max-w-none flex-[1_0_100%] sm:order-none sm:mx-4 sm:max-w-xl sm:flex-1" id="unifiedSearch">
       <div
         className={`global-search-input relative flex items-center rounded-xl border px-3 py-1.5 transition-all duration-200 ${
           open
@@ -178,7 +178,7 @@ const GlobalSearchPopover = () => {
       {open ? (
         <div
           id="global-search-panel"
-          className={`global-search-panel absolute z-40 mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900 ${isRTL ? "left-0 right-0" : "left-0 right-0"}`}
+          className={`global-search-panel fixed inset-x-3 top-[116px] z-40 mt-2 max-h-[calc(100dvh-136px)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900 sm:absolute sm:inset-x-0 sm:top-auto sm:max-h-none ${isRTL ? "left-0 right-0" : "left-0 right-0"}`}
           role="listbox"
           aria-label={t("layout.searchPreviewTitle")}
         >

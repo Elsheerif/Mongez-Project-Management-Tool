@@ -79,10 +79,10 @@ function FAB() {
   };
 
   return (
-    <div className={`fixed bottom-6 z-50 ${isRTL ? "left-6" : "right-6"}`} dir={isRTL ? "rtl" : "ltr"}>
+    <div className={`fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] z-50 ${isRTL ? "left-3 sm:left-6" : "right-3 sm:right-6"}`} dir={isRTL ? "rtl" : "ltr"}>
       {open && (
         <div
-          className={`absolute bottom-full mb-2 w-60 bg-white dark:bg-slate-800 border border-slate-205 dark:border-slate-700 rounded-xl shadow-2xl overflow-hidden ${isRTL ? "left-0" : "right-0"}`}
+          className={`absolute bottom-full mb-2 w-[min(92vw,260px)] bg-white dark:bg-slate-800 border border-slate-205 dark:border-slate-700 rounded-xl shadow-2xl overflow-hidden ${isRTL ? "left-0" : "right-0"}`}
           role="menu"
         >
           {items.map((item, index) =>
@@ -115,7 +115,7 @@ function FAB() {
       <button
         onClick={() => setOpen((value) => !value)}
         data-tour="quick-actions"
-        className={`flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 shadow-xl hover:shadow-2xl hover:-translate-y-0.5 transition-all duration-200 cursor-pointer ${isRTL ? "flex-row-reverse" : ""}`}
+        className={`flex min-h-12 items-center gap-2.5 rounded-full bg-slate-900 px-4 py-2.5 text-white shadow-xl transition-all duration-200 hover:-translate-y-0.5 hover:shadow-2xl cursor-pointer dark:bg-slate-100 dark:text-slate-900 ${isRTL ? "flex-row-reverse" : ""}`}
         aria-label={t("fab.buttonAria")}
         aria-expanded={open}
       >

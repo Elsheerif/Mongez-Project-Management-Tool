@@ -16,7 +16,7 @@ const ProtectedLayout = ({ setLanguage, language }) => {
   }, []);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50 font-sans animate-fadeIn dark:bg-slate-900" dir={dir}>
+    <div className="flex h-dvh min-h-0 w-full overflow-hidden bg-slate-50 font-sans animate-fadeIn dark:bg-slate-900" dir={dir}>
       {sidebarOpen ? (
         <div className="hidden shrink-0 lg:block">
           <Sidebar setLanguage={setLanguage} language={language} />
@@ -26,7 +26,7 @@ const ProtectedLayout = ({ setLanguage, language }) => {
       {sidebarOpen ? (
         <>
           <div className="fixed inset-0 z-30 bg-black/50 animate-fadeIn lg:hidden" onClick={closeSidebar} />
-          <div className={`fixed inset-y-0 z-40 w-[260px] lg:hidden ${isRTL ? "right-0 animate-slideLeft" : "left-0 animate-slideRight"}`}>
+          <div className={`fixed inset-y-0 z-40 w-[min(82vw,260px)] lg:hidden ${isRTL ? "right-0 animate-slideLeft" : "left-0 animate-slideRight"}`}>
             <Sidebar onCloseMobile={closeSidebar} setLanguage={setLanguage} language={language} />
           </div>
         </>

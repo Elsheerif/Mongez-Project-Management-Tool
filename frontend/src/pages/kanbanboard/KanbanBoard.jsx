@@ -103,7 +103,7 @@ const KanbanBoard = ({setPath}) => {
   }
 
   return (
-    <div className={`flex flex-col overflow-hidden ${isRtl ? "text-right" : "text-left"}`} dir={dir}>
+    <div className={`flex h-full min-h-0 flex-col overflow-hidden ${isRtl ? "text-right" : "text-left"}`} dir={dir}>
       <ViewTabs activeTab={activeTab} onTabChange={setActiveTab} />
       <Toolbar />
       {readOnly ? <ReadOnlyBanner className="mx-5 mt-3 shrink-0" /> : null}

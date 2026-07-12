@@ -114,13 +114,13 @@ const Board = ({id, columns, readOnly = false }) => {
 
   return (
     <div
-      className="flex-1 overflow-x-auto p-5 flex gap-4 items-start"
+      className="flex min-h-0 flex-1 touch-pan-x items-start gap-3 overflow-x-auto p-3 sm:gap-4 sm:p-5"
       role="region"
       aria-label={t("kanbanPage.boardAria")}
       dir={dir}
     >
       <DndContext sensors={readOnly ? [] : sensors} collisionDetection={closestCorners} onDragEnd={handleDragEnd}>
-        <div className="column flex gap-4 items-start">
+        <div className="column flex items-start gap-3 sm:gap-4">
           <SortableContext items={columns} strategy={horizontalListSortingStrategy}>
             {columns.map((col) => (
               <BoardColumn
@@ -140,7 +140,7 @@ const Board = ({id, columns, readOnly = false }) => {
 
       {!readOnly ? (
       <button
-        className="w-[180px] min-w-[180px] h-fit flex items-center justify-center gap-2 p-4 rounded-xl text-[13px] font-medium text-slate-400 border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-sky-400 hover:text-sky-500 hover:bg-sky-50/30 dark:hover:bg-sky-900/10 transition-all duration-150 shrink-0"
+        className="flex h-fit min-h-11 w-[min(58vw,180px)] min-w-[min(58vw,180px)] shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-200 p-3 text-[13px] font-medium text-slate-400 transition-all duration-150 hover:border-sky-400 hover:bg-sky-50/30 hover:text-sky-500 dark:border-slate-700 dark:hover:bg-sky-900/10 sm:p-4"
         aria-label={t("kanbanPage.addGroup")}
         onClick={()=>setShowCreateColumnModal(true)}
       >

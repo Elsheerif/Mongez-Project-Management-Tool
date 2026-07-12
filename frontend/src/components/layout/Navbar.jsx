@@ -47,8 +47,8 @@ const Navbar = ({ onToggleAI, onToggleSidebar, isSidebarOpen = true, path }) => 
   };
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 w-full items-center justify-between border-b border-slate-200 bg-white px-4 text-slate-950 shadow-sm transition-colors duration-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-      <div className="flex items-center gap-3">
+    <header className="sticky top-0 z-20 flex min-h-16 w-full flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2 text-slate-950 shadow-sm transition-colors duration-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:flex-nowrap sm:gap-3 sm:px-4">
+      <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
         {onToggleSidebar ? (
           <button
             type="button"
@@ -64,17 +64,18 @@ const Navbar = ({ onToggleAI, onToggleSidebar, isSidebarOpen = true, path }) => 
 
       <GlobalSearchPopover />
 
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
         <div className="header-actions">
           <button
             type="button"
-            className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
             data-tour="ai-agents"
             onClick={onToggleAI}
+            aria-label={t("layout.aiAgents")}
           >
             <img src={mongezAIMark} alt="" className="h-5 w-5 shrink-0 gap-0" />
-            <span>{t("layout.aiAgents")}</span>
-            <span className="rounded bg-blue-100 px-1 py-0.5 text-[10px] font-bold text-blue-600 dark:bg-blue-900/30 dark:text-blue-400">
+            <span className="hidden sm:inline">{t("layout.aiAgents")}</span>
+            <span className="hidden rounded bg-blue-100 px-1 py-0.5 text-[10px] font-bold text-blue-600 dark:bg-blue-900/30 dark:text-blue-400 md:inline">
               {t("New")}
             </span>
           </button>

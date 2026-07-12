@@ -98,7 +98,7 @@ const NotificationNudge = () => {
 
   return (
     <div
-      className={`fixed bottom-6 z-[250] w-[340px] rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xl transition-all duration-300 dark:border-slate-700 dark:bg-slate-800 ${isRTL ? "left-6" : "right-6"}`}
+      className={`fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] z-[250] w-[calc(100vw-1.5rem)] max-w-[340px] rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xl transition-all duration-300 dark:border-slate-700 dark:bg-slate-800 ${isRTL ? "left-3 sm:left-6" : "right-3 sm:right-6"}`}
       role="status"
       aria-live="polite"
       dir={isRTL ? "rtl" : "ltr"}

@@ -10,6 +10,29 @@ import tasksService from '../../services/api/tasksService';
 import useLocaleDirection from '../../hooks/useLocaleDirection';
 import { resolveAvatarUrl } from '../../utils/avatarUrl';
 
+function isSameLocalDate(value, targetDate) {
+  if (!value) return false;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return false;
+  return date.toDateString() === targetDate.toDateString();
+}
+
+function isToday(value) {
+  return isSameLocalDate(value, new Date());
+}
+
+function isTomorrow(value) {
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  return isSameLocalDate(value, tomorrow);
+}
+
+function isNextWeek(value) {
+  const nextWeek = new Date();
+  nextWeek.setDate(nextWeek.getDate() + 7);
+  return isSameLocalDate(value, nextWeek);
+}
+
 const CreateTaskModal = ({ boardId, columnId, spaceId, spacePrefix, onSubmit, onClose, defaultValues = {} }) => {
   const { t } = useTranslation();
   const { dir } = useLocaleDirection();
@@ -202,7 +225,7 @@ const CreateTaskModal = ({ boardId, columnId, spaceId, spacePrefix, onSubmit, on
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 dark:bg-slate-955/60 backdrop-blur-xs p-4 animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 p-3 backdrop-blur-xs animate-in fade-in duration-200 dark:bg-slate-955/60 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       dir={dir}
@@ -210,12 +233,12 @@ const CreateTaskModal = ({ boardId, columnId, spaceId, spacePrefix, onSubmit, on
       {/* Click outside to close modals */}
       <div className="absolute inset-0" onClick={onClose} />
 
-      <div className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl relative overflow-hidden animate-in zoom-in-98 duration-200 flex flex-col max-h-[90vh]">
+      <div className="relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl animate-in zoom-in-98 duration-200 dark:border-slate-800 dark:bg-slate-900">
         {/* Upper border premium gradient design */}
         <div className="h-1 bg-gradient-to-r from-sky-400 via-indigo-500 to-purple-500 shrink-0" />
 
         {/* Modal Header */}
-        <div className="px-6 py-4 flex justify-between items-center shrink-0">
+        <div className="flex shrink-0 items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div>
             <h2 className="text-sm font-extrabold text-slate-800 dark:text-slate-100">What needs to be done?</h2>
             <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Create a new task and assign it to your team</p>
@@ -232,7 +255,7 @@ const CreateTaskModal = ({ boardId, columnId, spaceId, spacePrefix, onSubmit, on
         {/* Form Body Container */}
         <form
           onSubmit={handleSubmit(handleFormSubmit)}
-          className="p-6 overflow-y-auto flex-1 min-h-0 space-y-5 global-scrollbar"
+          className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 global-scrollbar sm:p-6"
         >
           <input type="hidden" {...register('boardId')} />
           <input type="hidden" {...register('columnId')} />
@@ -314,7 +337,7 @@ const CreateTaskModal = ({ boardId, columnId, spaceId, spacePrefix, onSubmit, on
               {isAssigneeDropdownOpen && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setIsAssigneeDropdownOpen(false)} />
-                  <div className="absolute left-0 mt-1 w-64 bg-white dark:bg-slate-950 border border-slate-205 dark:border-slate-800 rounded-2xl shadow-xl z-50 p-2.5 flex flex-col gap-2 animate-in fade-in slide-in-from-top-1 duration-150">
+                  <div className="absolute left-0 right-0 z-50 mt-1 flex max-h-[50dvh] flex-col gap-2 rounded-2xl border border-slate-205 bg-white p-2.5 shadow-xl animate-in fade-in slide-in-from-top-1 duration-150 dark:border-slate-800 dark:bg-slate-950 sm:right-auto sm:w-64">
                     <div className="relative">
                       <input
                         type="text"
@@ -466,31 +489,6 @@ const CreateTaskModal = ({ boardId, columnId, spaceId, spacePrefix, onSubmit, on
               {...register('dueDate')}
             />
           </div>
-
-          {/* Helper functions for date comparison */}
-          {(() => {
-            window.isToday = (date) => {
-              if (!date) return false;
-              const d = new Date(date);
-              const today = new Date();
-              return d.toDateString() === today.toDateString();
-            };
-            window.isTomorrow = (date) => {
-              if (!date) return false;
-              const d = new Date(date);
-              const tomorrow = new Date();
-              tomorrow.setDate(tomorrow.getDate() + 1);
-              return d.toDateString() === tomorrow.toDateString();
-            };
-            window.isNextWeek = (date) => {
-              if (!date) return false;
-              const d = new Date(date);
-              const nextWeek = new Date();
-              nextWeek.setDate(nextWeek.getDate() + 7);
-              return d.toDateString() === nextWeek.toDateString();
-            };
-            return null;
-          })()}
 
           {/* Attachments Section */}
           <div className="relative">
@@ -735,18 +733,18 @@ const CreateTaskModal = ({ boardId, columnId, spaceId, spacePrefix, onSubmit, on
           </div>
 
           {/* Modal Actions Footer */}
-          <div className="flex justify-end gap-2.5 pt-4 border-t border-slate-100 dark:border-slate-800 shrink-0">
+          <div className="grid grid-cols-1 gap-2.5 border-t border-slate-100 pt-4 dark:border-slate-800 sm:flex sm:justify-end">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-bold rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 text-slate-650 dark:text-slate-400 transition-colors cursor-pointer"
+              className="min-h-10 rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-650 transition-colors hover:bg-slate-50 cursor-pointer dark:border-slate-800 dark:text-slate-400 dark:hover:bg-slate-900"
             >
               {t("kanbanPage.cancel")}
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-4 py-2 text-xs font-bold rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+              className="flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white transition-all hover:bg-indigo-700 cursor-pointer disabled:opacity-50"
             >
               {isSubmitting ? (
                 <>
@@ -767,8 +765,8 @@ const CreateTaskModal = ({ boardId, columnId, spaceId, spacePrefix, onSubmit, on
 
       {/* Nested Google Drive Picker Modal */}
       {isDrivePickerOpen && (
-        <div className="fixed inset-0 bg-slate-950/50 dark:bg-slate-950/80 backdrop-blur-xs flex items-center justify-center z-[60] p-4 animate-in fade-in zoom-in-98 duration-200">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-md shadow-2xl flex flex-col max-h-[80vh] overflow-hidden">
+        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-950/50 p-3 backdrop-blur-xs animate-in fade-in zoom-in-98 duration-200 dark:bg-slate-950/80 sm:items-center sm:p-4">
+          <div className="flex max-h-[86dvh] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
             {/* Header */}
             <div className="flex justify-between items-center p-5 border-b border-slate-100 dark:border-slate-800 shrink-0">
               <div className="flex items-center gap-2">

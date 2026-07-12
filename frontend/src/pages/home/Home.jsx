@@ -36,14 +36,14 @@ const Home = ({ path, setPath }) => {
   return (
     <>
         {/* Main */}
-        <main className="flex-1 flex flex-col overflow-hidden" dir={dir}>
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" dir={dir}>
           <Navbar
             onToggleAI={toggleAI}
             onToggleSidebar={onToggleSidebar}
             isSidebarOpen={isSidebarOpen}
             path={path}
           />
-          <DepartmentScopeBanner className="mx-5 mt-3 shrink-0" />
+          <DepartmentScopeBanner className="mx-3 mt-3 shrink-0 sm:mx-5" />
           <ErrorBoundary key={location.pathname.split("/")[1] || "root"}>
             <Outlet context={{ setPath, activeBoard }} />
           </ErrorBoundary>

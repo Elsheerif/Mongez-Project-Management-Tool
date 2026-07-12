@@ -41,18 +41,18 @@ const CreateColumnModal = ({ onSubmit, onClose }) => {
             }
   return (
     <div 
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/60 p-3 backdrop-blur-sm sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"
       dir={dir}
     >
-      <div className="w-full max-w-md bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl relative overflow-hidden animate-fadeIn">
+      <div className="relative max-h-[92dvh] w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl animate-fadeIn dark:border-slate-800 dark:bg-slate-950">
         {/* Top subtle decorative gradient */}
         <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-sky-400 to-indigo-500" />
 
         {/* Modal Header */}
-        <div className="px-6 pt-6 pb-4 flex justify-between items-center border-b border-slate-100 dark:border-slate-900">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 pb-4 pt-6 dark:border-slate-900 sm:px-6">
           <h2 id="modal-title" className="text-[18px] font-bold tracking-tight text-slate-800 dark:text-slate-100">
             {t("kanbanPage.createColumn")}
           </h2>
@@ -67,7 +67,7 @@ const CreateColumnModal = ({ onSubmit, onClose }) => {
         </div>
 
         {/* Modal Form */}
-        <form onSubmit={handleSubmit(handleFormSubmit, handleInvalidSubmit)} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit(handleFormSubmit, handleInvalidSubmit)} className="max-h-[calc(92dvh-80px)] space-y-4 overflow-y-auto p-4 global-scrollbar sm:p-6">
           
           {/* Name input */}
           <div>
@@ -154,11 +154,11 @@ const CreateColumnModal = ({ onSubmit, onClose }) => {
           
 
           {/* Modal Actions */}
-          <div className="flex justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-900">
+          <div className="grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 dark:border-slate-900 sm:flex sm:justify-end">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm font-semibold rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 text-slate-600 dark:text-slate-400 transition-colors cursor-pointer"
+              className="min-h-10 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 cursor-pointer dark:border-slate-800 dark:text-slate-400 dark:hover:bg-slate-900"
             >
               {t("kanbanPage.cancel")}
             </button>
@@ -166,7 +166,7 @@ const CreateColumnModal = ({ onSubmit, onClose }) => {
               type="submit"
               disabled={isSubmitting}
               onClick={() => console.log("CreateColumnModal Submit button was clicked directly! isSubmitting:", isSubmitting)}
-              className="px-4 py-2 text-sm font-semibold rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 hover:shadow-md text-white transition-all duration-200 cursor-pointer flex items-center gap-2 disabled:opacity-50"
+              className="flex min-h-10 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 px-4 py-2 text-sm font-semibold text-white transition-all duration-200 hover:shadow-md cursor-pointer disabled:opacity-50"
             >
               {isSubmitting ? (
                 <>

@@ -47,7 +47,7 @@ const AINudge = ({ onDismiss }) => {
 
   return (
     <div
-      className={`fixed bottom-[88px] z-[200] w-[340px] rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xl transition-all duration-400 dark:border-slate-700 dark:bg-slate-800 ${isRTL ? "left-6" : "right-6"} ${visible ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"}`}
+      className={`fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-[200] w-[calc(100vw-1.5rem)] max-w-[340px] rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xl transition-all duration-400 dark:border-slate-700 dark:bg-slate-800 ${isRTL ? "left-3 sm:left-6" : "right-3 sm:right-6"} ${visible ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"}`}
       role="status"
       aria-live="polite"
       dir={isRTL ? "rtl" : "ltr"}
@@ -68,25 +68,25 @@ const AINudge = ({ onDismiss }) => {
         </button>
       </div>
 
-      <div className={`flex gap-1.5 ${isRTL ? "flex-row-reverse" : ""}`}>
+      <div className={`grid grid-cols-1 gap-1.5 sm:flex ${isRTL ? "sm:flex-row-reverse" : ""}`}>
         <button
           type="button"
           onClick={launchAssistant}
-          className="rounded-lg bg-indigo-500 px-3 py-1.5 text-[12px] font-medium text-white transition-colors hover:bg-indigo-600"
+          className="min-h-9 rounded-lg bg-indigo-500 px-3 py-1.5 text-[12px] font-medium text-white transition-colors hover:bg-indigo-600"
         >
           {t("aiPreview.nudge.yes")}
         </button>
         <button
           type="button"
           onClick={snoozeNudge}
-          className="rounded-lg border border-slate-200 px-3 py-1.5 text-[12px] font-medium text-slate-500 transition-colors hover:bg-slate-50 dark:text-slate-300 dark:border-slate-600 dark:hover:bg-slate-700"
+          className="min-h-9 rounded-lg border border-slate-200 px-3 py-1.5 text-[12px] font-medium text-slate-500 transition-colors hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
         >
           {t("aiPreview.nudge.tomorrow")}
         </button>
         <button
           type="button"
           onClick={closeNudge}
-          className="rounded-lg border border-slate-200 px-3 py-1.5 text-[12px] font-medium text-slate-500 transition-colors hover:bg-slate-50 dark:text-slate-300 dark:border-slate-600 dark:hover:bg-slate-700"
+          className="min-h-9 rounded-lg border border-slate-200 px-3 py-1.5 text-[12px] font-medium text-slate-500 transition-colors hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
         >
           {t("aiPreview.nudge.notNow")}
         </button>

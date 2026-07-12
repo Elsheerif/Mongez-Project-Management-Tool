@@ -114,7 +114,7 @@ const Sidebar = ({ onCloseMobile, setLanguage, language }) => {
   return (
     <aside
       data-tour="primary-navigation"
-      className={`workspace-sidebar flex h-screen w-[260px] flex-col overflow-y-auto bg-white px-3 py-4 dark:bg-slate-800 [scrollbar-width:none] ${isRTL ? "border-l border-slate-200 dark:border-slate-700" : "border-r border-slate-200 dark:border-slate-700"}`}
+      className={`workspace-sidebar flex h-dvh w-full max-w-[260px] flex-col overflow-y-auto bg-white px-3 py-4 dark:bg-slate-800 [scrollbar-width:none] ${isRTL ? "border-l border-slate-200 dark:border-slate-700" : "border-r border-slate-200 dark:border-slate-700"}`}
       aria-label={t("layout.sidebarAria")}
     >
       <div className="flex justify-around p-1">

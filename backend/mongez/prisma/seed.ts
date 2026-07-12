@@ -72,8 +72,8 @@ const roles = [
 const users = [
   {
     id: 'user-owner',
-    email: 'aisha.mansour@mongez.dev',
-    name: 'Aisha Mansour',
+    email: 'alsherif@mongez.dev',
+    name: 'alsherif',
     provider: 'local',
     language: 'en',
     status: UserStatus.ACTIVE,

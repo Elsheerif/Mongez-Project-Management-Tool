@@ -921,7 +921,7 @@ function TaskDetailsPage() {
     >
       {/* ═══ TOP HEADER / BREADCRUMB BAR ═══ */}
       <div className="task-details-topbar">
-        <div className={`flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 font-medium ${isRTL ? "flex-row-reverse" : ""}`}>
+        <div className={`flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-xs font-medium text-slate-500 dark:text-slate-400 sm:gap-3 ${isRTL ? "flex-row-reverse" : ""}`}>
           <button
             onClick={() => {
               if (window.history.length > 1) {
@@ -931,24 +931,24 @@ function TaskDetailsPage() {
 
               navigate(task.boardId ? `/board/${task.boardId}/kanban` : '/dashboard');
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900 transition-all cursor-pointer"
+            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 transition-all hover:bg-slate-50 cursor-pointer dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-900"
           >
             <i className={`fa-solid ${isRTL ? "fa-arrow-right" : "fa-arrow-left"}`}></i>
             <span>Back to Board</span>
           </button>
-          <span className="text-slate-300">|</span>
-          <span className="font-mono bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded-md font-semibold text-[11px] border border-slate-200 dark:border-slate-800">
+          <span className="hidden text-slate-300 sm:inline">|</span>
+          <span className="max-w-[24vw] truncate rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 sm:max-w-none">
             {task.identifier || task.id}
           </span>
-          <i className={`fa-solid ${isRTL ? "fa-chevron-left" : "fa-chevron-right"} text-[9px] text-slate-400`}></i>
-          <span className="hover:text-primary dark:hover:text-primary-light transition-colors cursor-pointer">{task.board?.name || t("taskDetails.defaults.boardFallback")}</span>
-          <i className={`fa-solid ${isRTL ? "fa-chevron-left" : "fa-chevron-right"} text-[9px] text-slate-400`}></i>
-          <span className="text-slate-700 dark:text-slate-400">{task.type || t("taskDetails.defaults.task")}</span>
+          <i className={`hidden fa-solid ${isRTL ? "fa-chevron-left" : "fa-chevron-right"} text-[9px] text-slate-400 sm:inline`}></i>
+          <span className="hidden truncate transition-colors hover:text-primary cursor-pointer dark:hover:text-primary-light sm:inline">{task.board?.name || t("taskDetails.defaults.boardFallback")}</span>
+          <i className={`hidden fa-solid ${isRTL ? "fa-chevron-left" : "fa-chevron-right"} text-[9px] text-slate-400 sm:inline`}></i>
+          <span className="hidden text-slate-700 dark:text-slate-400 sm:inline">{task.type || t("taskDetails.defaults.task")}</span>
         </div>
 
         {/* Action Dropdown Menu */}
         {!isReadOnly ? (
-        <div className="flex items-center gap-3 relative">
+        <div className="relative flex shrink-0 items-center gap-3">
           <button
             onClick={() => setActionsOpen(!actionsOpen)}
             className="w-8 h-8 flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-900 hover:text-slate-800 transition-colors cursor-pointer"
