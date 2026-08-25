@@ -6,7 +6,7 @@ WORKDIR /app
 
 # Install dependencies first (better layer caching)
 COPY package*.json ./
-RUN npm ci --frozen-lockfile
+RUN npm ci
 
 # Copy source and generate Prisma client, then build
 COPY . .
@@ -24,7 +24,7 @@ RUN addgroup -S appgroup && adduser -S appuser -G appgroup
 
 # Copy only production node_modules
 COPY --from=builder /app/package*.json ./
-RUN npm ci --frozen-lockfile --omit=dev
+RUN npm ci --omit=dev
 
 # Copy built app
 COPY --from=builder /app/dist ./dist

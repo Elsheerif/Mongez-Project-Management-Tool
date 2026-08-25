@@ -22,7 +22,7 @@ export default function SettingsLayout() {
   const activeId = getActiveId();
 
   return (
-    <div className="flex flex-1 overflow-hidden" dir={dir}>
+    <div className="settings-layout flex flex-1 flex-col overflow-hidden md:flex-row" dir={dir}>
       <SettingsSidebar activeId={activeId} />
       <div className="flex-1 overflow-y-auto bg-slate-50 dark:bg-slate-900 animate-fadeIn">
         <Suspense fallback={
