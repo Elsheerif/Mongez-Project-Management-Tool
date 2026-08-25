@@ -73,18 +73,18 @@ const ReportsPage = ({ setPath }) => {
 
   return (
     <div
-      className={`flex h-screen overflow-hidden bg-slate-50 font-sans dark:bg-slate-900 ${isRtl ? "text-right" : "text-left"}`}
+      className={`flex h-full min-h-0 overflow-hidden bg-slate-50 font-sans dark:bg-slate-900 ${isRtl ? "text-right" : "text-left"}`}
       dir={dir}
     >
       <div className="flex flex-1 flex-col overflow-hidden">
         <main className="flex-1 overflow-y-auto" aria-label={t("reportsPage.aria")}>
-          <div className="mx-auto max-w-[1400px] px-6 py-6">
-            <div className="mb-6 flex items-end justify-between gap-4">
-              <div>
+          <div className="mx-auto max-w-[1400px] px-4 py-5 sm:px-6 sm:py-6">
+            <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+              <div className="min-w-0">
                 <h1 className="mb-1.5 text-[22px] font-extrabold tracking-tight text-slate-900 dark:text-slate-50">
                   {t("reportsPage.title")}
                 </h1>
-                <p className="max-w-xl text-[14px] text-slate-500 dark:text-slate-400">
+                <p className="max-w-xl break-words text-[14px] text-slate-500 dark:text-slate-400">
                   {t("reportsPage.description", {
                     workspace: scopeLabel || t("common.workspace"),
                   })}

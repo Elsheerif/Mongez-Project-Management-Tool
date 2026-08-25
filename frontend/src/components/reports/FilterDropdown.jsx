@@ -1,9 +1,9 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import useLocaleDirection from "../../hooks/useLocaleDirection";
 
 const triggerClassName =
-  "flex w-full min-w-[200px] max-w-[280px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12px] font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-slate-500 dark:hover:bg-slate-800 dark:focus:ring-sky-900/40";
+  "flex min-h-10 w-full min-w-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12px] font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100 disabled:cursor-not-allowed disabled:opacity-60 sm:min-w-[200px] sm:max-w-[280px] dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-slate-500 dark:hover:bg-slate-800 dark:focus:ring-sky-900/40";
 
 function OptionIcon({ kind }) {
   if (kind === "space") {
@@ -43,7 +43,8 @@ function computeMenuPosition(triggerRect, menuWidth, menuHeight, isRTL) {
     }
   }
 
-  return { left, top, width: Math.max(triggerRect.width, Math.min(menuWidth, viewportWidth - viewportPadding * 2)) };
+  const maxSafeWidth = viewportWidth - viewportPadding * 2;
+  return { left, top, width: Math.min(maxSafeWidth, Math.max(triggerRect.width, Math.min(menuWidth, maxSafeWidth))) };
 }
 
 const FilterDropdown = ({
@@ -110,7 +111,7 @@ const FilterDropdown = ({
     return [{ label: "", items: filterItems(options) }];
   }, [groups, options, query]);
 
-  const updateMenuPosition = () => {
+  const updateMenuPosition = useCallback(() => {
     const trigger = triggerRef.current;
     if (!trigger) {
       return;
@@ -120,7 +121,7 @@ const FilterDropdown = ({
     const measuredHeight = menuRef.current?.offsetHeight || 320;
     const nextStyle = computeMenuPosition(triggerRect, menuWidth, measuredHeight, isRTL);
     setMenuStyle(nextStyle);
-  };
+  }, [isRTL, menuWidth]);
 
   useLayoutEffect(() => {
     if (!open) {
@@ -138,7 +139,7 @@ const FilterDropdown = ({
       window.removeEventListener("resize", handleReposition);
       window.removeEventListener("scroll", handleReposition, true);
     };
-  }, [open, menuWidth, isRTL, query, filteredGroups.length]);
+  }, [open, updateMenuPosition, query, filteredGroups.length]);
 
   useEffect(() => {
     if (!open) {
@@ -222,7 +223,7 @@ const FilterDropdown = ({
             </div>
           ) : null}
 
-          <div className="max-h-[min(320px,calc(100vh-8rem))] overflow-y-auto py-1.5">
+          <div className="max-h-[min(320px,calc(100dvh-8rem))] overflow-y-auto py-1.5">
             {filteredGroups.length === 0 ? (
               <div className="px-4 py-6 text-center text-[12px] text-slate-500 dark:text-slate-400">
                 {emptyLabel}
@@ -281,7 +282,7 @@ const FilterDropdown = ({
 
   return (
     <>
-      <div className="relative shrink-0" ref={containerRef} dir={isRTL ? "rtl" : "ltr"}>
+      <div className="relative w-full min-w-0 shrink-0 sm:w-auto" ref={containerRef} dir={isRTL ? "rtl" : "ltr"}>
         <label className="sr-only" htmlFor={`${menuId}-trigger`}>
           {label}
         </label>

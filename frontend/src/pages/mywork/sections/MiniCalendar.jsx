@@ -63,23 +63,23 @@ const MiniCalendar = ({ taskDays = new Set() }) => {
   };
 
   return (
-    <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4 mb-4" dir={dir}>
-      <div className="flex items-center justify-between mb-3">
-        <h4 className="text-[13px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-2">
+    <div className="mb-4 min-w-0 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800" dir={dir}>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h4 className="flex min-w-0 items-center gap-2 break-words text-[13px] font-bold text-slate-700 dark:text-slate-200">
           <i className="fa-regular fa-calendar text-sky-500" aria-hidden="true" />
-          {monthLabel}
+          <span className="min-w-0 truncate">{monthLabel}</span>
         </h4>
         <div className="flex gap-1">
           <button
             onClick={prevMonth}
-            className="w-6 h-6 flex items-center justify-center rounded text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded text-slate-400 transition-colors hover:bg-slate-100 dark:hover:bg-slate-700"
             aria-label={t("myWorkPage.previousMonth")}
           >
             <i className={`fa-solid ${isRtl ? "fa-chevron-right" : "fa-chevron-left"} text-[10px]`} />
           </button>
           <button
             onClick={nextMonth}
-            className="w-6 h-6 flex items-center justify-center rounded text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded text-slate-400 transition-colors hover:bg-slate-100 dark:hover:bg-slate-700"
             aria-label={t("myWorkPage.nextMonth")}
           >
             <i className={`fa-solid ${isRtl ? "fa-chevron-left" : "fa-chevron-right"} text-[10px]`} />
@@ -113,7 +113,7 @@ const MiniCalendar = ({ taskDays = new Set() }) => {
               aria-label={`${cellLabel}${isToday ? `, ${t("myWorkPage.today")}` : ""}${
                 hasTask ? `, ${t("myWorkPage.hasTasks")}` : ""
               }`}
-              className={`py-1 rounded-full cursor-pointer text-[11px] transition-colors ${
+              className={`flex aspect-square min-h-7 items-center justify-center rounded-full text-[11px] transition-colors ${
                 isToday
                   ? "bg-sky-500 text-white font-bold"
                   : hasTask

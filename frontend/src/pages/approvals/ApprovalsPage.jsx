@@ -105,7 +105,7 @@ export default function ApprovalsPage() {
 
   if (isLoading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-slate-50 dark:bg-slate-900">
+      <div className="flex min-h-full flex-1 items-center justify-center bg-slate-50 px-4 py-8 dark:bg-slate-900">
         <div className="flex flex-col items-center gap-2">
           <svg className="h-8 w-8 animate-spin text-indigo-500" viewBox="0 0 24 24" fill="none">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -119,8 +119,8 @@ export default function ApprovalsPage() {
 
   if (isError) {
     return (
-      <div className="flex h-screen items-center justify-center bg-slate-50 dark:bg-slate-900">
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-center text-red-700 max-w-md">
+      <div className="flex min-h-full flex-1 items-center justify-center bg-slate-50 px-4 py-8 dark:bg-slate-900">
+        <div className="w-full max-w-md rounded-2xl border border-red-200 bg-red-50 p-5 text-center text-red-700 sm:p-6">
           <h3 className="font-bold text-lg mb-2">{t("approvalsPage.failedTitle")}</h3>
           <p className="text-sm">{error?.message || t("approvalsPage.unavailable")}</p>
         </div>
@@ -129,9 +129,9 @@ export default function ApprovalsPage() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-slate-900 font-sans" dir={isRTL ? "rtl" : "ltr"}>
+    <div className="flex h-full min-h-0 overflow-hidden bg-slate-50 font-sans dark:bg-slate-900" dir={isRTL ? "rtl" : "ltr"}>
       <div className="flex-1 flex flex-col overflow-hidden">
-        <main className={`flex-1 overflow-y-auto px-6 py-6 ${isRTL ? "text-right" : "text-left"}`} aria-label={t("approvalsPage.aria")}>
+        <main className={`flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6 ${isRTL ? "text-right" : "text-left"}`} aria-label={t("approvalsPage.aria")}>
           <div className="max-w-[1000px] mx-auto">
             <h1 className="flex items-center gap-2.5 text-[20px] font-bold text-slate-800 dark:text-slate-100 mb-1">
               <i className="fa-solid fa-stamp text-indigo-500" aria-hidden="true" />
@@ -160,7 +160,7 @@ export default function ApprovalsPage() {
             {/* Main Approvals Queue */}
             <div className="space-y-4">
               {pendingApprovals.length === 0 ? (
-                <div className="flex flex-col items-center justify-center rounded-[28px] border border-dashed border-slate-200 bg-white p-12 text-center dark:border-slate-800 dark:bg-slate-950">
+                <div className="flex flex-col items-center justify-center rounded-[28px] border border-dashed border-slate-200 bg-white p-6 text-center dark:border-slate-800 dark:bg-slate-950 sm:p-12">
                   <div className="rounded-full bg-slate-50 p-4 mb-4 dark:bg-slate-900">
                     <i className="fa-solid fa-stamp text-slate-300 text-3xl" />
                   </div>
@@ -171,9 +171,9 @@ export default function ApprovalsPage() {
                 pendingApprovals.map((item) => (
                   <div
                     key={`${item.type}-${item.id}`}
-                    className="flex flex-col md:flex-row justify-between gap-6 rounded-[24px] border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-950 shadow-[0_4px_20px_rgba(15,23,42,0.02)]"
+                    className="flex min-w-0 flex-col justify-between gap-5 rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_4px_20px_rgba(15,23,42,0.02)] dark:border-slate-800 dark:bg-slate-950 sm:p-5 md:flex-row md:gap-6"
                   >
-                    <div className="flex-1 space-y-3">
+                    <div className="min-w-0 flex-1 space-y-3">
                       <div>
                         <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                           item.type === "WORKFLOW_APPROVAL"
@@ -184,10 +184,10 @@ export default function ApprovalsPage() {
                         </span>
                       </div>
                       <div>
-                        <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">
+                        <h3 className="break-words text-base font-bold text-slate-800 dark:text-slate-100">
                           {item.title}
                         </h3>
-                        <p className="text-xs text-slate-400 mt-1">
+                        <p className="mt-1 break-words text-xs text-slate-400">
                           {item.subtitle}
                         </p>
                       </div>
@@ -205,12 +205,12 @@ export default function ApprovalsPage() {
                       </div>
                     </div>
 
-                    <div className="flex flex-row md:flex-col justify-end gap-2 md:w-[150px]">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:flex md:w-[150px] md:flex-col md:justify-end">
                       <button
                         type="button"
                         onClick={() => handleResolve(item.id, item.type, "APPROVED")}
                         disabled={resolveMutation.isPending}
-                        className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 transition cursor-pointer"
+                        className="flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
                       >
                         <i className="fa-solid fa-check" />
                         {t("approvalsPage.approve")}
@@ -219,7 +219,7 @@ export default function ApprovalsPage() {
                         type="button"
                         onClick={() => handleResolve(item.id, item.type, "REJECTED")}
                         disabled={resolveMutation.isPending}
-                        className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50 transition cursor-pointer"
+                        className="flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
                       >
                         <i className="fa-solid fa-xmark" />
                         {t("approvalsPage.reject")}

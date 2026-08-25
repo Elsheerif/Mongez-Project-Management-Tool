@@ -1,9 +1,9 @@
 
 const StatCard = ({ value, label, color }) => {
   return (
-    <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4 text-center hover:-translate-y-0.5 hover:shadow-md transition-all duration-200">
-      <div className={`text-[28px] font-extrabold tracking-tight ${color}`}>{value}</div>
-      <div className="text-[11px] text-slate-400 dark:text-slate-500 font-medium mt-0.5">{label}</div>
+    <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 text-center transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700 dark:bg-slate-800 sm:p-4">
+      <div className={`break-words text-[24px] font-extrabold tracking-tight sm:text-[28px] ${color}`}>{value}</div>
+      <div className="mt-0.5 break-words text-[11px] font-medium text-slate-400 dark:text-slate-500">{label}</div>
     </div>
   );
 }

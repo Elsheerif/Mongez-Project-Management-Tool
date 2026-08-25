@@ -220,7 +220,7 @@ export default function MyWorkPage({ setPath }) {
 
   if (isLoading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-slate-50 dark:bg-slate-900">
+      <div className="flex min-h-full flex-1 items-center justify-center bg-slate-50 px-4 py-8 dark:bg-slate-900">
         <div className="flex flex-col items-center gap-2">
           <svg className="h-8 w-8 animate-spin text-indigo-500" viewBox="0 0 24 24" fill="none">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -234,8 +234,8 @@ export default function MyWorkPage({ setPath }) {
 
   if (isError) {
     return (
-      <div className="flex h-screen items-center justify-center bg-slate-50 dark:bg-slate-900">
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-center text-red-700 max-w-md">
+      <div className="flex min-h-full flex-1 items-center justify-center bg-slate-50 px-4 py-8 dark:bg-slate-900">
+        <div className="w-full max-w-md rounded-2xl border border-red-200 bg-red-50 p-5 text-center text-red-700 sm:p-6">
           <h3 className="font-bold text-lg mb-2">{t("myWorkPage.failedTitle")}</h3>
           <p className="text-sm">{error?.message || t("myWorkPage.unavailable")}</p>
         </div>
@@ -244,15 +244,15 @@ export default function MyWorkPage({ setPath }) {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-slate-900 font-sans" dir={isRTL ? "rtl" : "ltr"}>
+    <div className="flex h-full min-h-0 overflow-hidden bg-slate-50 font-sans dark:bg-slate-900" dir={isRTL ? "rtl" : "ltr"}>
       <div className="flex-1 flex flex-col overflow-hidden">
-        <main className={`flex-1 overflow-y-auto px-6 py-6 ${isRTL ? "text-right" : "text-left"}`} aria-label={t("myWorkPage.aria")}>
+        <main className={`flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6 ${isRTL ? "text-right" : "text-left"}`} aria-label={t("myWorkPage.aria")}>
           <div className="max-w-[1200px] mx-auto">
-            <h1 className="flex items-center gap-2.5 text-[20px] font-bold text-slate-800 dark:text-slate-100 mb-1">
+            <h1 className="mb-1 flex items-center gap-2.5 text-[20px] font-bold text-slate-800 dark:text-slate-100">
               <i className="fa-solid fa-circle-check text-indigo-500" aria-hidden="true" />
               {t("myWorkPage.title")}
             </h1>
-            <p className="text-[13px] text-slate-400 dark:text-slate-500 mb-5">
+            <p className="mb-5 break-words text-[13px] text-slate-400 dark:text-slate-500">
               {t("myWorkPage.greeting", { dueToday: stats[1].value, overdue: stats[0].value })}
             </p>
 
@@ -263,7 +263,7 @@ export default function MyWorkPage({ setPath }) {
               />
             ) : null}
 
-            <section className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6" aria-label={t("myWorkPage.summaryAria")}>
+            <section className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label={t("myWorkPage.summaryAria")}>
               {stats.map((stat) => (
                 <StatCard
                   key={stat.label}
@@ -274,8 +274,8 @@ export default function MyWorkPage({ setPath }) {
               ))}
             </section>
 
-            <div className="grid grid-cols-1 xl:grid-cols-[1fr_300px] gap-6">
-              <div>
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+              <div className="min-w-0">
                 {["overdue", "today", "upcoming", "noDueDate"].map((sectionKey) => (
                   <TaskSection
                     key={sectionKey}
@@ -287,7 +287,7 @@ export default function MyWorkPage({ setPath }) {
                 ))}
               </div>
 
-              <aside aria-label={t("myWorkPage.workSidebar")}>
+              <aside className="min-w-0" aria-label={t("myWorkPage.workSidebar")}>
                 <MiniCalendar taskDays={taskDayKeys} />
                 <CompletionStreak
                   streak={completionStreak}

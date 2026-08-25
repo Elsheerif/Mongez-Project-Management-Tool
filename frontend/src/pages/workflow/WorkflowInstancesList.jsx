@@ -48,7 +48,7 @@ export default function WorkflowInstancesList() {
 
   if (isLoading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-slate-50 dark:bg-slate-900">
+      <div className="flex min-h-full flex-1 items-center justify-center bg-slate-50 px-4 py-8 dark:bg-slate-900">
         <div className="flex flex-col items-center gap-2">
           <svg className="h-8 w-8 animate-spin text-indigo-500" viewBox="0 0 24 24" fill="none">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -61,9 +61,9 @@ export default function WorkflowInstancesList() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50 font-sans dark:bg-slate-900">
+    <div className="flex h-full min-h-0 overflow-hidden bg-slate-50 font-sans dark:bg-slate-900">
       <div className="flex flex-1 flex-col overflow-hidden">
-        <main className="flex-1 overflow-y-auto px-6 py-6" aria-label={t("workflowPage.listAria")}>
+        <main className="flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6" aria-label={t("workflowPage.listAria")}>
           <div className="mx-auto max-w-[1000px] space-y-8">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
@@ -84,7 +84,7 @@ export default function WorkflowInstancesList() {
               <button
                 type="button"
                 onClick={() => navigate("/workflows/builder")}
-                className="self-start rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-[0_4px_20px_rgba(79,70,229,0.15)] transition hover:bg-indigo-700 sm:self-center"
+                className="min-h-10 self-start rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-[0_4px_20px_rgba(79,70,229,0.15)] transition hover:bg-indigo-700 sm:self-center"
               >
                 <span className="flex items-center justify-center gap-1.5">
                   <i className="fa-solid fa-plus" />
@@ -104,7 +104,7 @@ export default function WorkflowInstancesList() {
                 ) : null}
               </div>
               {definitionsList.length === 0 ? (
-                <div className="rounded-[24px] border border-dashed border-slate-200 bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-950">
+                <div className="rounded-[24px] border border-dashed border-slate-200 bg-white p-6 text-center dark:border-slate-800 dark:bg-slate-950 sm:p-8">
                   <p className="text-xs text-slate-400">{t("workflowPage.rulesEmpty")}</p>
                 </div>
               ) : (
@@ -112,10 +112,10 @@ export default function WorkflowInstancesList() {
                   {definitionsList.map((definition) => (
                     <div
                       key={definition.id}
-                      className="space-y-2 rounded-[24px] border border-slate-200 bg-white p-5 shadow-[0_4px_20px_rgba(15,23,42,0.02)] dark:border-slate-800 dark:bg-slate-950"
+                      className="min-w-0 space-y-2 rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_4px_20px_rgba(15,23,42,0.02)] dark:border-slate-800 dark:bg-slate-950 sm:p-5"
                     >
-                      <div className="flex items-center justify-between gap-3">
-                        <h3 className="text-xs font-bold text-slate-800 dark:text-slate-100">{definition.name}</h3>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <h3 className="min-w-0 break-words text-xs font-bold text-slate-800 dark:text-slate-100">{definition.name}</h3>
                         <span
                           className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                             definition.isActive
@@ -138,7 +138,7 @@ export default function WorkflowInstancesList() {
             <section className="space-y-4">
               <h2 className="text-sm font-bold text-slate-800 dark:text-slate-200">{t("workflowPage.instancesTitle")}</h2>
               {requestsList.length === 0 ? (
-                <div className="rounded-[24px] border border-dashed border-slate-200 bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-950">
+                <div className="rounded-[24px] border border-dashed border-slate-200 bg-white p-6 text-center dark:border-slate-800 dark:bg-slate-950 sm:p-8">
                   <p className="text-xs text-slate-400">{t("workflowPage.instancesEmpty")}</p>
                 </div>
               ) : (
@@ -157,9 +157,9 @@ export default function WorkflowInstancesList() {
                     return (
                       <div
                         key={instance.id}
-                        className="flex flex-col justify-between gap-4 rounded-[24px] border border-slate-200 bg-white p-5 shadow-[0_4px_20px_rgba(15,23,42,0.02)] dark:border-slate-800 dark:bg-slate-950 sm:flex-row sm:items-center"
+                        className="flex min-w-0 flex-col justify-between gap-4 rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_4px_20px_rgba(15,23,42,0.02)] dark:border-slate-800 dark:bg-slate-950 sm:flex-row sm:items-center sm:p-5"
                       >
-                        <div className="flex-1 space-y-1.5">
+                        <div className="min-w-0 flex-1 space-y-1.5">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-[11px] font-bold uppercase tracking-wide text-indigo-500">
                               {instance.definition?.name || t("workflowPage.workflowFallback")}
@@ -171,12 +171,12 @@ export default function WorkflowInstancesList() {
                               </span>
                             ) : null}
                           </div>
-                          <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                          <h3 className="break-words text-sm font-bold text-slate-800 dark:text-slate-100">
                             {t("workflowPage.taskLabel", {
                               value: instance.entityId ? `#${instance.entityId.substring(0, 6)}` : t("workflowPage.workflowRequest"),
                             })}
                           </h3>
-                          <div className="flex items-center gap-3 text-[11px] text-slate-400">
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-400 sm:gap-3">
                             <span>{t("workflowPage.startedBy", { name: startedBy })}</span>
                             <span>•</span>
                             <span>{new Date(instance.createdAt).toLocaleDateString(locale)}</span>

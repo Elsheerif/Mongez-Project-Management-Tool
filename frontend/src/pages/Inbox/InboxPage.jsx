@@ -183,8 +183,8 @@ export default function InboxPage({ setPath }) {
 
   if (isError) {
     return (
-      <div className="flex h-screen items-center justify-center bg-slate-50 dark:bg-slate-900">
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-center text-red-700 max-w-md">
+      <div className="flex min-h-full flex-1 items-center justify-center bg-slate-50 px-4 py-8 dark:bg-slate-900">
+        <div className="w-full max-w-md rounded-2xl border border-red-200 bg-red-50 p-5 text-center text-red-700 sm:p-6">
           <h3 className="font-bold text-lg mb-2">{t("inboxPage.failedTitle")}</h3>
           <p className="text-sm">{error?.message || t("inboxPage.unavailable")}</p>
         </div>
@@ -194,9 +194,9 @@ export default function InboxPage({ setPath }) {
 
   return (
     <>
-      <main className={`flex-1 overflow-y-auto px-6 py-6 ${isRTL ? "text-right" : "text-left"}`} aria-label={t("inboxPage.aria")} dir={isRTL ? "rtl" : "ltr"}>
+      <main className={`flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6 ${isRTL ? "text-right" : "text-left"}`} aria-label={t("inboxPage.aria")} dir={isRTL ? "rtl" : "ltr"}>
         <div className="max-w-[760px] mx-auto">
-          <div className="flex items-center justify-between mb-4">
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <h1 className="flex items-center gap-2.5 text-[20px] font-bold text-slate-800 dark:text-slate-100">
               <i className="fa-solid fa-inbox text-sky-500" aria-hidden="true" />
               Inbox
@@ -206,7 +206,7 @@ export default function InboxPage({ setPath }) {
                 variant="ghost"
                 size="sm"
                 onClick={handleMarkAllRead}
-                className="text-sky-500 hover:text-sky-600 font-medium text-xs flex items-center gap-1.5"
+                className="flex min-h-9 w-full items-center justify-center gap-1.5 text-xs font-medium text-sky-500 hover:text-sky-600 sm:w-auto"
               >
                 <i className="fa-solid fa-check-double" />
                 Mark all as read
@@ -237,7 +237,7 @@ export default function InboxPage({ setPath }) {
             <div
               ref={measureNotificationViewport}
               onScroll={handleNotificationVirtualScroll}
-              className="inbox-virtual-list relative max-h-[calc(100vh-245px)] overflow-y-auto pr-1"
+              className="inbox-virtual-list relative max-h-[calc(100dvh-245px)] overflow-y-auto pr-1"
               role="list"
               aria-label={t("inboxPage.notificationsAria")}
             >

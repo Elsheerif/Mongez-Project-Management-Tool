@@ -7,7 +7,7 @@ const MetricCard = ({ metric }) => {
 
   return (
     <article
-      className="relative bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5 shadow-sm overflow-hidden hover:-translate-y-0.5 hover:shadow-md transition-all duration-200"
+      className="relative min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700 dark:bg-slate-800 sm:p-5"
       aria-label={`${title}: ${value}${unit ?? ""}`}
       dir={dir}
     >
@@ -17,18 +17,18 @@ const MetricCard = ({ metric }) => {
         aria-hidden="true"
       />
 
-      <div className="pl-1">
+      <div className="min-w-0 pl-1">
         {/* Header */}
-        <div className="flex items-start justify-between mb-3">
-          <p className="text-[13px] font-semibold text-slate-500 dark:text-slate-400">{title}</p>
-          <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-[14px] ${iconBg} ${iconColor}`}>
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <p className="min-w-0 break-words text-[13px] font-semibold text-slate-500 dark:text-slate-400">{title}</p>
+          <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[14px] ${iconBg} ${iconColor}`}>
             <i className={`fa-solid ${icon}`} aria-hidden="true" />
           </div>
         </div>
 
         {/* Value */}
-        <div className="flex items-baseline gap-2 mb-2">
-          <span className="text-[32px] font-extrabold tracking-tight text-slate-900 dark:text-slate-50 leading-none">
+        <div className="mb-2 flex flex-wrap items-baseline gap-2">
+          <span className="break-words text-[28px] font-extrabold leading-none tracking-tight text-slate-900 dark:text-slate-50 sm:text-[32px]">
             {value}
           </span>
           {unit && (

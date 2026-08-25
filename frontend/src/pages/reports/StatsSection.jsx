@@ -72,7 +72,7 @@ if (isLoading) {
 if (error) {
   return (
     <div className="flex items-center justify-center py-10">
-      <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-300 px-5 py-4 rounded-xl text-sm font-medium shadow-sm">
+      <div className="mx-4 rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-medium text-red-600 shadow-sm dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
         {t("reportsPage.failedMetrics")}
       </div>
     </div>
@@ -82,14 +82,14 @@ if (error) {
 if (normalizedMetrics.length === 0) {
   return (
     <div className="flex items-center justify-center py-10">
-      <div className="text-center bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-6 py-8 rounded-xl shadow-sm">
+      <div className="mx-4 rounded-xl border border-slate-200 bg-slate-50 px-5 py-6 text-center shadow-sm dark:border-slate-700 dark:bg-slate-800 sm:px-6 sm:py-8">
         <div className="text-4xl mb-2">
             <i className="fa-solid fa-table"></i>
         </div>
-        <h3 className="text-lg font-semibold text-slate-700 dark:text-slate-200">
+        <h3 className="break-words text-lg font-semibold text-slate-700 dark:text-slate-200">
           {t("reportsPage.metricsEmptyTitle")}
         </h3>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+        <p className="mt-1 break-words text-sm text-slate-500 dark:text-slate-400">
           {t("reportsPage.metricsEmptyDescription")}
         </p>
       </div>

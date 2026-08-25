@@ -111,7 +111,7 @@ export default function WorkflowBuilder() {
 
   if (!canManageWorkflows) {
     return (
-      <div className="flex h-screen items-center justify-center bg-slate-50 px-6 dark:bg-slate-900">
+      <div className="flex min-h-full flex-1 items-center justify-center bg-slate-50 px-4 py-8 dark:bg-slate-900 sm:px-6">
         <div className="max-w-lg w-full">
           <RestrictedAccessCard
             role={role}
@@ -131,9 +131,9 @@ export default function WorkflowBuilder() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50 font-sans dark:bg-slate-900">
+    <div className="flex h-full min-h-0 overflow-hidden bg-slate-50 font-sans dark:bg-slate-900">
       <div className="flex flex-1 flex-col overflow-hidden">
-        <main className="flex-1 overflow-y-auto px-6 py-6" aria-label={t("workflowPage.builderAria")}>
+        <main className="flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6" aria-label={t("workflowPage.builderAria")}>
           <div className="mx-auto max-w-[800px]">
             <h1 className="mb-1 flex items-center gap-2.5 text-[20px] font-bold text-slate-800 dark:text-slate-100">
               <i className="fa-solid fa-route text-indigo-500" aria-hidden="true" />
@@ -150,7 +150,7 @@ export default function WorkflowBuilder() {
             ) : null}
 
             <form onSubmit={handleSubmit} className="space-y-6">
-              <div className="space-y-4 rounded-[24px] border border-slate-200 bg-white p-5 shadow-[0_4px_20px_rgba(15,23,42,0.02)] dark:border-slate-800 dark:bg-slate-950">
+              <div className="space-y-4 rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_4px_20px_rgba(15,23,42,0.02)] dark:border-slate-800 dark:bg-slate-950 sm:p-5">
                 <h2 className="text-sm font-bold text-slate-800 dark:text-slate-200">{t("workflowPage.generalInformation")}</h2>
                 <div>
                   <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-400">
@@ -181,12 +181,12 @@ export default function WorkflowBuilder() {
               </div>
 
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <h2 className="text-sm font-bold text-slate-800 dark:text-slate-200">{t("workflowPage.stepsTitle")}</h2>
                   <button
                     type="button"
                     onClick={handleAddStep}
-                    className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300"
+                    className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 sm:w-auto"
                   >
                     <i className="fa-solid fa-plus" />
                     {t("workflowPage.addStep")}
@@ -197,13 +197,13 @@ export default function WorkflowBuilder() {
                   {steps.map((step, stepIndex) => (
                     <div
                       key={stepIndex}
-                      className="relative space-y-4 rounded-[24px] border border-slate-200 bg-white p-5 shadow-[0_4px_20px_rgba(15,23,42,0.02)] dark:border-slate-800 dark:bg-slate-950"
+                      className="relative min-w-0 space-y-4 rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_4px_20px_rgba(15,23,42,0.02)] dark:border-slate-800 dark:bg-slate-950 sm:p-5"
                     >
                       {steps.length > 1 ? (
                         <button
                           type="button"
                           onClick={() => handleRemoveStep(stepIndex)}
-                          className={`absolute top-4 text-slate-300 transition hover:text-rose-500 ${isRTL ? "left-4" : "right-4"}`}
+                            className={`absolute top-4 flex min-h-9 min-w-9 items-center justify-center rounded-full text-slate-300 transition hover:bg-rose-50 hover:text-rose-500 ${isRTL ? "left-4" : "right-4"}`}
                           title={t("workflowPage.removeStep")}
                         >
                           <i className="fa-regular fa-trash-can text-sm" />
@@ -248,7 +248,7 @@ export default function WorkflowBuilder() {
                         <label className="mb-2 block text-[11px] font-bold uppercase tracking-wider text-slate-400">
                           {t("workflowPage.reviewers")}
                         </label>
-                        <div className="flex max-h-[120px] flex-wrap gap-2 overflow-y-auto rounded-xl border border-slate-100 bg-slate-50/50 p-3 dark:border-slate-800 dark:bg-slate-900/30">
+                        <div className="flex max-h-[160px] flex-wrap gap-2 overflow-y-auto rounded-xl border border-slate-100 bg-slate-50/50 p-3 dark:border-slate-800 dark:bg-slate-900/30 sm:max-h-[120px]">
                           {(spaceMembers || []).map((member) => {
                             const userId = member.user?.id || member.id;
                             const userName = member.user?.name || member.name || t("members.labels.memberFallback");
@@ -260,7 +260,7 @@ export default function WorkflowBuilder() {
                                 type="button"
                                 key={userId}
                                 onClick={() => handleToggleApprover(stepIndex, userId)}
-                                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
+                                className={`inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
                                   isSelected
                                     ? "border-indigo-600 bg-indigo-605 text-white"
                                     : "border-slate-200 bg-white text-slate-600 hover:border-slate-350 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300"
@@ -273,7 +273,7 @@ export default function WorkflowBuilder() {
                                     className="h-4.5 w-4.5 rounded-full object-cover"
                                   />
                                 ) : null}
-                                {userName}
+                                <span className="min-w-0 truncate">{userName}</span>
                               </button>
                             );
                           })}
@@ -284,18 +284,18 @@ export default function WorkflowBuilder() {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:flex sm:justify-end">
                 <button
                   type="button"
                   onClick={() => navigate("/workflows")}
-                  className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-600 transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300"
+                  className="min-h-10 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-600 transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300"
                 >
                   {t("workflowPage.cancel")}
                 </button>
                 <button
                   type="submit"
                   disabled={createDefinitionMutation.isPending}
-                  className="rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-indigo-700 disabled:opacity-50"
+                  className="min-h-10 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-indigo-700 disabled:opacity-50"
                 >
                   {createDefinitionMutation.isPending ? t("workflowPage.saving") : t("workflowPage.createWorkflow")}
                 </button>

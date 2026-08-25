@@ -200,6 +200,7 @@ const ReportsToolbar = ({
                 active={filters.period === key}
                 onClick={() => handlePeriodChange(key)}
                 aria-pressed={filters.period === key}
+                className="min-h-10 shrink-0 whitespace-nowrap"
               >
                 {label}
               </Button>
@@ -207,7 +208,7 @@ const ReportsToolbar = ({
           </div>
 
           <div
-            className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start"
+            className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start"
             role="group"
             aria-label={t("reportsPage.scopeAria")}
           >
@@ -224,7 +225,7 @@ const ReportsToolbar = ({
               }
             />
 
-            <div className="flex min-w-[200px] flex-col gap-1">
+            <div className="flex min-w-0 flex-col gap-1 sm:min-w-[200px]">
               <FilterDropdown
                 id="reports-scope-select"
                 label={t("reportsPage.hierarchyFilterLabel")}
@@ -263,8 +264,8 @@ const ReportsToolbar = ({
         </div>
 
         {showCustomRange ? (
-          <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-700 dark:bg-slate-900/50 sm:flex-row sm:items-end">
-            <label className="flex flex-col gap-1 text-[12px] font-semibold text-slate-600 dark:text-slate-300">
+          <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 dark:border-slate-700 dark:bg-slate-900/50 sm:flex-row sm:items-end sm:px-4">
+            <label className="flex min-w-0 flex-col gap-1 text-[12px] font-semibold text-slate-600 dark:text-slate-300">
               {t("reportsPage.customFrom")}
               <input
                 type="date"
@@ -277,10 +278,10 @@ const ReportsToolbar = ({
                     },
                   })
                 }
-                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12px] font-medium text-slate-700 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-200"
+                className="min-h-10 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12px] font-medium text-slate-700 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-200"
               />
             </label>
-            <label className="flex flex-col gap-1 text-[12px] font-semibold text-slate-600 dark:text-slate-300">
+            <label className="flex min-w-0 flex-col gap-1 text-[12px] font-semibold text-slate-600 dark:text-slate-300">
               {t("reportsPage.customTo")}
               <input
                 type="date"
@@ -293,7 +294,7 @@ const ReportsToolbar = ({
                     },
                   })
                 }
-                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12px] font-medium text-slate-700 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-200"
+                className="min-h-10 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[12px] font-medium text-slate-700 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-200"
               />
             </label>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 sm:pb-2">
