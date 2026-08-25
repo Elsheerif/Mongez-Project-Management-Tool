@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from "react-router";
+import { BrowserRouter, HashRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from "react-router";
 import ErrorBoundary from "./components/ErrorBoundary";
 import ProtectedLayout from "./components/layout/ProtectedLayout";
 import PageSkeleton from "./components/loading/PageSkeleton";
@@ -256,11 +256,13 @@ useEffect(() => {
     applyThemeMode(mode);
 }, [mode]);
 
+  const Router = import.meta.env.BASE_URL === "/" ? BrowserRouter : HashRouter;
+
   return (
     <ErrorBoundary fallbackMessage={t("authUi.shellFailed")}>
-      <BrowserRouter>
+      <Router>
         <AppContent />
-      </BrowserRouter>
+      </Router>
     </ErrorBoundary>
   );
 }
